@@ -7,7 +7,10 @@ public static class CourtConfig
 	public const float ViewportWidth = 720f;
 	public const float ViewportHeight = 1280f;
 	public const float PixelsPerMeter = 48f;
-	public static readonly Vector2 CourtCenterScreen = new Vector2(360f, 580f);
+
+	private static float _courtCenterY = 580f;
+
+	public static Vector2 CourtCenterScreen => new Vector2(360f, _courtCenterY);
 
 	public const float CourtWidth = 10.0f;
 	public const float HalfWidth = 5.0f;
@@ -19,6 +22,11 @@ public static class CourtConfig
 	public const float SideWallHeight = 3.0f;
 	public const float BackGlassHeight = 3.0f;
 	public const float BackWallTotalHeight = 4.0f;
+
+	public static void SetSymmetricVerticalCenter(bool symmetric)
+	{
+		_courtCenterY = symmetric ? 640f : 580f;
+	}
 
 	public static float GetNetHeight(float xMeters)
 	{

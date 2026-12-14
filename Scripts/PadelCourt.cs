@@ -15,10 +15,8 @@ public partial class PadelCourt : Node2D
 
 	private const float FlashDuration = 0.22f;
 
-	private static readonly Color BackdropColor = new Color("0E1726");
+	private static readonly Color BackdropColor = new Color("0B1322");
 	private static readonly Color ShadowColor = new Color(0.02f, 0.04f, 0.08f, 0.45f);
-	private static readonly Color CourtOuterColor = new Color("165A8E");
-	private static readonly Color CourtTurfColor = new Color("1E78BA");
 	private static readonly Color LineColor = new Color("F4F8FC");
 	private static readonly Color GlassOuterColor = new Color("67E8F9", 0.72f);
 	private static readonly Color GlassInnerColor = new Color("CFFAFE", 0.92f);
@@ -33,9 +31,20 @@ public partial class PadelCourt : Node2D
 	private static readonly Color MeshFlashColor = new Color("FBBF24");
 
 	private readonly List<WallFlash> _flashes = new List<WallFlash>();
+	private CourtTurfPalette _turf = GameThemes.AllTurfs[0];
+	private CountryTheme _topCountry = GameThemes.AllCountries[0];
+	private CountryTheme _bottomCountry = GameThemes.AllCountries[6];
 
 	public override void _Ready()
 	{
+		QueueRedraw();
+	}
+
+	public void SetMatchVisuals(CourtTurfPalette turf, CountryTheme topCountry, CountryTheme bottomCountry)
+	{
+		_turf = turf;
+		_topCountry = topCountry;
+		_bottomCountry = bottomCountry;
 		QueueRedraw();
 	}
 
@@ -104,18 +113,113 @@ public partial class PadelCourt : Node2D
 	{
 		DrawRect(new Rect2(-1200f, -1200f, 3200f, 3200f), BackdropColor);
 
+		DrawCountryHalfExterior(_topCountry, true);
+		DrawCountryHalfExterior(_bottomCountry, false);
+
 		Vector2 topLeft = CourtConfig.MetersToScreen(new Vector2(-CourtConfig.HalfWidth, -CourtConfig.HalfLength));
 		Vector2 bottomRight = CourtConfig.MetersToScreen(new Vector2(CourtConfig.HalfWidth, CourtConfig.HalfLength));
 		Vector2 courtSize = bottomRight - topLeft;
 
 		DrawRect(new Rect2(topLeft - new Vector2(18f, 18f), courtSize + new Vector2(36f, 36f)), ShadowColor);
-		DrawRect(new Rect2(topLeft - new Vector2(8f, 8f), courtSize + new Vector2(16f, 16f)), CourtOuterColor);
-		DrawRect(new Rect2(topLeft, courtSize), CourtTurfColor);
+		DrawRect(new Rect2(topLeft - new Vector2(8f, 8f), courtSize + new Vector2(16f, 16f)), _turf.OuterBorderColor);
+		DrawRect(new Rect2(topLeft, courtSize), _turf.TurfColor);
 
 		DrawCourtLines();
 		DrawWalls();
 		DrawWallFlashes();
 		DrawNet();
+	}
+
+	private void DrawCountryHalfExterior(CountryTheme country, bool isTopHalf)
+	{
+		float halfSign = isTopHalf ? -1f : 1f;
+
+		Vector2 padCornerA = CourtConfig.MetersToScreen(new Vector2(-7.2f, 0f));
+		Vector2 padCornerB = CourtConfig.MetersToScreen(new Vector2(7.2f, halfSign * 11.4f));
+		Vector2 padMin = new Vector2(Mathf.Min(padCornerA.X, padCornerB.X), Mathf.Min(padCornerA.Y, padCornerB.Y));
+		Vector2 padMax = new Vector2(Mathf.Max(padCornerA.X, padCornerB.X), Mathf.Max(padCornerA.Y, padCornerB.Y));
+		Color ambientTint = new Color(country.ExteriorAccent.R, country.ExteriorAccent.G, country.ExteriorAccent.B, 0.08f);
+		DrawRect(new Rect2(padMin, padMax - padMin), ambientTint);
+
+		Vector2 benchScreen = CourtConfig.MetersToScreen(new Vector2(-5.78f, halfSign * 2.8f));
+		DrawRect(new Rect2(benchScreen - new Vector2(10f, 32f), new Vector2(20f, 64f)), new Color("0F172A", 0.9f));
+		DrawRect(new Rect2(benchScreen - new Vector2(6f, 28f), new Vector2(12f, 56f)), country.CharacterStyle.JerseyPrimary);
+		DrawRect(new Rect2(benchScreen - new Vector2(6f, 4f), new Vector2(12f, 8f)), country.CharacterStyle.JerseyTrim);
+
+		Vector2 badgeCenter = CourtConfig.MetersToScreen(new Vector2(isTopHalf ? 3.55f : -3.55f, halfSign * 10.62f));
+		Rect2 badgeRect = new Rect2(badgeCenter - new Vector2(48f, 14f), new Vector2(96f, 28f));
+		DrawRect(badgeRect, new Color("0F172A", 0.85f));
+		DrawRect(badgeRect, new Color(country.ExteriorAccent.R, country.ExteriorAccent.G, country.ExteriorAccent.B, 0.55f), false, 1.5f);
+		GameThemes.DrawMiniFlag(this, new Rect2(badgeRect.Position + new Vector2(7f, 6f), new Vector2(24f, 16f)), country);
+		DrawString(ThemeDB.FallbackFont, badgeRect.Position + new Vector2(36f, 19f), country.ShortCode, HorizontalAlignment.Left, 54f, 14, new Color("E2E8F0"));
+
+		DrawExteriorMotif(CourtConfig.MetersToScreen(new Vector2(-6.18f, halfSign * 8.1f)), country, halfSign);
+		DrawExteriorMotif(CourtConfig.MetersToScreen(new Vector2(6.18f, halfSign * 8.1f)), country, halfSign);
+	}
+
+	private void DrawExteriorMotif(Vector2 pos, CountryTheme country, float halfSign)
+	{
+		switch (country.Motif)
+		{
+			case ExteriorMotif.PalmSun:
+				DrawCircle(pos, 20f, new Color("92400E", 0.75f));
+				for (int i = 0; i < 6; i++)
+				{
+					float a = i * (Mathf.Tau / 6f) + 0.3f;
+					Vector2 tip = pos + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 26f;
+					DrawLine(pos, tip, new Color("16A34A", 0.85f), 5.5f, true);
+				}
+				DrawCircle(pos, 7f, new Color("F59E0B"));
+				break;
+
+			case ExteriorMotif.CypressTile:
+				DrawRect(new Rect2(pos - new Vector2(20f, 20f), new Vector2(40f, 40f)), new Color("C2410C", 0.55f));
+				DrawCircle(pos + new Vector2(4f, 4f), 14f, new Color(0f, 0f, 0f, 0.35f));
+				DrawCircle(pos, 15f, new Color("15803D"));
+				DrawCircle(pos, 9f, new Color("22C55E", 0.7f));
+				break;
+
+			case ExteriorMotif.TopiaryTricolor:
+				DrawRect(new Rect2(pos - new Vector2(18f, 26f), new Vector2(36f, 52f)), new Color("1E293B"));
+				DrawCircle(pos + new Vector2(0f, -12f), 11f, new Color("1D4ED8", 0.85f));
+				DrawCircle(pos, 11f, new Color("F8FAFC", 0.9f));
+				DrawCircle(pos + new Vector2(0f, 12f), 11f, new Color("DC2626", 0.85f));
+				break;
+
+			case ExteriorMotif.NordicPine:
+				DrawRect(new Rect2(pos - new Vector2(20f, 20f), new Vector2(40f, 40f)), new Color("78350F", 0.6f));
+				DrawCircle(pos, 16f, new Color("0F766E"));
+				DrawCircle(pos, 10f, new Color("2DD4BF", 0.65f));
+				DrawCircle(pos, 4f, new Color("FACC15"));
+				break;
+
+			case ExteriorMotif.GoldenLantern:
+				DrawCircle(pos, 22f, new Color("F59E0B", 0.18f));
+				DrawCircle(pos, 15f, new Color("7F1D1D"));
+				DrawCircle(pos, 15f, new Color("FBBF24"), false, 2.5f, true);
+				DrawCircle(pos, 6f, new Color("FDE047"));
+				break;
+
+			case ExteriorMotif.AtlanticMosaic:
+				DrawCircle(pos, 20f, new Color("0F766E", 0.5f));
+				DrawCircle(pos, 14f, new Color("F8FAFC", 0.8f), false, 2.5f, true);
+				DrawCircle(pos, 7f, new Color("14B8A6"));
+				break;
+
+			case ExteriorMotif.TourSpotlight:
+				DrawCircle(pos, 22f, new Color("EF4444", 0.18f));
+				DrawCircle(pos, 14f, new Color("1E293B"));
+				DrawCircle(pos, 10f, new Color("FACC15", 0.85f));
+				DrawCircle(pos, 5f, new Color("F8FAFC"));
+				break;
+
+			case ExteriorMotif.StadiumRibbons:
+				DrawRect(new Rect2(pos - new Vector2(18f, 24f), new Vector2(36f, 48f)), new Color("0F172A", 0.75f));
+				DrawRect(new Rect2(pos - new Vector2(14f, 20f), new Vector2(28f, 12f)), new Color("38BDF8"));
+				DrawRect(new Rect2(pos - new Vector2(14f, 6f), new Vector2(28f, 12f)), new Color("F8FAFC"));
+				DrawRect(new Rect2(pos - new Vector2(14f, -8f), new Vector2(28f, 12f)), new Color("38BDF8"));
+				break;
+		}
 	}
 
 	private void DrawCourtLines()

@@ -5,7 +5,6 @@ namespace PadelArcade;
 
 public partial class BotController : Node2D
 {
-	private const float MoveSpeed = 5.8f;
 	private const float IdleReturnSpeed = 3.2f;
 	private const float HitReachMeters = 1.32f;
 	private const float MaxHitHeightZ = 2.65f;
@@ -14,6 +13,10 @@ public partial class BotController : Node2D
 	private static readonly Color SwingAccentColor = new Color("FB7185");
 
 	private PadelBall? _ball;
+	private CharacterStyle _style = CharacterStyle.BotDefault;
+	private float _moveSpeed = 5.8f;
+	private float _lobChance = 0.32f;
+	private float _shotTimeScale = 1.0f;
 	private float _hitCooldown;
 	private float _swingTimer;
 	private float _stridePhase;
@@ -29,15 +32,29 @@ public partial class BotController : Node2D
 		_ball = ball;
 	}
 
-	public void ResetPosition()
+	public void ApplyCountryProfile(CountryTheme country)
 	{
-		PositionMeters = new Vector2(0f, -7.2f);
+		_style = country.CharacterStyle;
+		_moveSpeed = country.BotSpeed;
+		_lobChance = country.BotLobChance;
+		_shotTimeScale = country.BotShotTimeScale;
+		QueueRedraw();
+	}
+
+	public void SetPositionMeters(Vector2 pos)
+	{
+		PositionMeters = pos;
 		_hitCooldown = 0f;
 		_swingTimer = 0f;
-		_stridePhase = 0f;
 		_strideBlend = 0f;
 		_lateralLean = 0f;
 		QueueRedraw();
+	}
+
+	public void ResetPosition()
+	{
+		SetPositionMeters(new Vector2(0f, -7.2f));
+		_stridePhase = 0f;
 	}
 
 	public override void _PhysicsProcess(double delta)
@@ -77,7 +94,7 @@ public partial class BotController : Node2D
 				);
 			}
 
-			PositionMeters += (target - PositionMeters).LimitLength(MoveSpeed * dt);
+			PositionMeters += (target - PositionMeters).LimitLength(_moveSpeed * dt);
 		}
 		else
 		{
@@ -129,26 +146,26 @@ public partial class BotController : Node2D
 		float targetY;
 		float flightTime;
 
-		if (PositionMeters.Y <= -4.5f && roll < 0.32)
+		if (PositionMeters.Y <= -4.5f && roll < _lobChance)
 		{
 			shot = ShotType.Lob;
 			targetX = (float)GD.RandRange(-3.5, 3.5);
 			targetY = 7.4f;
 			flightTime = 1.65f;
 		}
-		else if (roll < 0.50)
+		else if (roll < _lobChance + 0.18f)
 		{
 			shot = ShotType.Flat;
 			targetX = GD.Randf() < 0.5f ? -4.2f : 4.2f;
 			targetY = 4.6f;
-			flightTime = 0.82f;
+			flightTime = 0.82f * _shotTimeScale;
 		}
 		else
 		{
 			shot = ShotType.Flat;
 			targetX = (float)GD.RandRange(-4.1, 4.1);
 			targetY = (float)GD.RandRange(7.8, 9.1);
-			flightTime = (float)GD.RandRange(0.86, 1.04);
+			flightTime = (float)GD.RandRange(0.86, 1.04) * _shotTimeScale;
 		}
 
 		_ball.LaunchTowards(new Vector2(targetX, targetY), flightTime, shot, CourtSide.Top);
@@ -166,7 +183,7 @@ public partial class BotController : Node2D
 			this,
 			screenPos,
 			1f,
-			CharacterStyle.BotDefault,
+			_style,
 			_stridePhase,
 			_strideBlend,
 			_lateralLean,

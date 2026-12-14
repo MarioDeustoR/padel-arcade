@@ -15,6 +15,7 @@ public partial class PlayerController : Node2D
 
 	private PadelBall? _ball;
 	private TouchInputController? _touchInput;
+	private CharacterStyle _style = CharacterStyle.PlayerDefault;
 	private float _swingTimer;
 	private Color _accentColor = new Color("38BDF8");
 	private bool _wasBallIncoming;
@@ -32,6 +33,12 @@ public partial class PlayerController : Node2D
 	{
 		_ball = ball;
 		_touchInput = touchInput;
+	}
+
+	public void SetStyle(CharacterStyle style)
+	{
+		_style = style;
+		QueueRedraw();
 	}
 
 	public void ResetPosition()
@@ -200,7 +207,7 @@ public partial class PlayerController : Node2D
 			this,
 			screenPos,
 			-1f,
-			CharacterStyle.PlayerDefault,
+			_style,
 			_stridePhase,
 			_strideBlend,
 			_lateralLean,
