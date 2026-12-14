@@ -1,6 +1,33 @@
 [gd_scene format=3 uid="uid://8avt0bug6ccs"]
 
 [ext_resource type="Script" uid="uid://c7x7y0aoa12fr" path="res://Main.cs" id="1_ig7tw"]
+[ext_resource type="Script" path="res://Scripts/PadelCourt.cs" id="2_court"]
+[ext_resource type="Script" path="res://Scripts/BotController.cs" id="3_bot"]
+[ext_resource type="Script" path="res://Scripts/PlayerController.cs" id="4_player"]
+[ext_resource type="Script" path="res://Scripts/PadelBall.cs" id="5_ball"]
+[ext_resource type="Script" path="res://Scripts/ImpactEffects.cs" id="6_effects"]
+[ext_resource type="Script" path="res://Scripts/TouchInputController.cs" id="7_input"]
 
 [node name="Main" type="Node2D" unique_id=313751656]
 script = ExtResource("1_ig7tw")
+
+[node name="GameCamera" type="Camera2D" parent="."]
+position = Vector2(360, 640)
+
+[node name="Court" type="Node2D" parent="."]
+script = ExtResource("2_court")
+
+[node name="Bot" type="Node2D" parent="."]
+script = ExtResource("3_bot")
+
+[node name="Player" type="Node2D" parent="."]
+script = ExtResource("4_player")
+
+[node name="Ball" type="Node2D" parent="."]
+script = ExtResource("5_ball")
+
+[node name="Effects" type="Node2D" parent="."]
+script = ExtResource("6_effects")
+
+[node name="TouchInput" type="Node" parent="."]
+script = ExtResource("7_input")
