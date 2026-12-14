@@ -22,9 +22,12 @@ public partial class Main : Node2D
 	private TouchInputController _touchInput = null!;
 	private GameUiOverlay _ui = null!;
 
+	private readonly CampaignProgress _progress = new CampaignProgress();
+
 	private GameState _state = GameState.Menu;
-	private CountryTheme _playerCountry = GameThemes.AllCountries[6];
-	private CountryTheme _opponentCountry = GameThemes.AllCountries[0];
+	private CountryTheme _playerCountry = GameThemes.GetCountryById("esp");
+	private CountryTheme _opponentCountry = GameThemes.GetCountryByLevel(1);
+	private int _activeLevel = 1;
 	private int _playerScore;
 	private int _opponentScore;
 	private bool _isPlayerServing = true;
@@ -52,6 +55,9 @@ public partial class Main : Node2D
 		_touchInput = GetNode<TouchInputController>("TouchInput");
 		_ui = GetNode<GameUiOverlay>("UiLayer/UiOverlay");
 
+		_progress.Load();
+		_ui.Setup(_progress);
+
 		_player.Setup(_ball, _touchInput);
 		_bot.Setup(_ball);
 
@@ -61,8 +67,9 @@ public partial class Main : Node2D
 		_player.ShotHit += OnPlayerShotHit;
 		_bot.ShotHit += OnBotShotHit;
 
-		_ui.StartCampaignRequested += OnStartCampaignRequested;
-		_ui.RematchRequested += OnRematchRequested;
+		_ui.StartCampaignLevelRequested += StartCampaignLevel;
+		_ui.OpenWorldMapRequested += OpenWorldMap;
+		_ui.PlayerCountryChanged += OnPlayerCountryChanged;
 		_ui.ReturnToMenuRequested += ReturnToMainMenu;
 
 		ReturnToMainMenu();
@@ -121,6 +128,15 @@ public partial class Main : Node2D
 		}
 	}
 
+	private void SetMatchNodesVisible(bool visible)
+	{
+		_court.Visible = visible;
+		_bot.Visible = visible;
+		_player.Visible = visible;
+		_ball.Visible = visible;
+		_effects.Visible = visible;
+	}
+
 	private void ReturnToMainMenu()
 	{
 		_state = GameState.Menu;
@@ -129,42 +145,40 @@ public partial class Main : Node2D
 		_waitingMatchOverScreen = false;
 		_touchInput.InputEnabled = false;
 		_touchInput.ClearBuffer();
-
-		CourtConfig.SetSymmetricVerticalCenter(false);
-		_playerCountry = GameThemes.GetCountryById("esp");
-		_opponentCountry = GameThemes.GetCountryById("mex");
-
-		_court.SetMatchVisuals(GameThemes.AllTurfs[0], _opponentCountry, _playerCountry);
-		_player.SetStyle(_playerCountry.CharacterStyle);
-		_bot.ApplyCountryProfile(_opponentCountry);
-		_player.ResetPosition();
-		_bot.ResetPosition();
-		_ball.ResetForServe(new Vector2(0f, -8.2f), 1.15f);
+		SetMatchNodesVisible(false);
 		_ui.SetScreen(UiScreen.MainMenu);
 	}
 
-	private void OnStartCampaignRequested()
+	private void OpenWorldMap()
 	{
-		StartQuickCampaignMatch();
+		_state = GameState.Menu;
+		_waitingForBotServe = false;
+		_waitingNextPoint = false;
+		_waitingMatchOverScreen = false;
+		_touchInput.InputEnabled = false;
+		_touchInput.ClearBuffer();
+		SetMatchNodesVisible(false);
+		_ui.SelectLevelAndFocus(Mathf.Clamp(_progress.UnlockedLevel, 1, GameThemes.AllCountries.Count));
+		_ui.SetScreen(UiScreen.WorldMap);
 	}
 
-	private void OnRematchRequested()
+	private void OnPlayerCountryChanged(string countryId)
 	{
-		StartQuickCampaignMatch();
+		_progress.SetPlayerCountry(countryId);
 	}
 
-	private void StartQuickCampaignMatch()
+	private void StartCampaignLevel(int level)
 	{
 		_state = GameState.Playing;
+		_activeLevel = Mathf.Clamp(level, 1, GameThemes.AllCountries.Count);
 		_waitingForBotServe = false;
 		_waitingNextPoint = false;
 		_waitingMatchOverScreen = false;
 
 		CourtConfig.SetSymmetricVerticalCenter(false);
 		CourtTurfPalette turf = GameThemes.GetRandomTurf();
-		_playerCountry = GameThemes.GetCountryById("esp");
-		int randomCountryIdx = (int)(GD.Randi() % (uint)GameThemes.AllCountries.Count);
-		_opponentCountry = GameThemes.AllCountries[randomCountryIdx];
+		_playerCountry = GameThemes.GetCountryById(_progress.PlayerCountryId);
+		_opponentCountry = GameThemes.GetCountryByLevel(_activeLevel);
 
 		_court.SetMatchVisuals(turf, _opponentCountry, _playerCountry);
 		_player.SetStyle(_playerCountry.CharacterStyle);
@@ -173,12 +187,13 @@ public partial class Main : Node2D
 		_playerScore = 0;
 		_opponentScore = 0;
 
+		SetMatchNodesVisible(true);
 		_touchInput.ClearBuffer();
 		_touchInput.InputEnabled = true;
 		_ui.SetScreen(UiScreen.InMatch);
 
 		PrepareNextPoint();
-		_effects.SpawnCallout($"VS {_opponentCountry.Name.ToUpper()}", new Vector2(0f, -2.5f), _opponentCountry.ExteriorAccent, 24);
+		_effects.SpawnCallout($"NIVEL {_activeLevel} · {_opponentCountry.Name.ToUpper()}", new Vector2(0f, -2.5f), new Color("FDE047"), 22);
 	}
 
 	private void PrepareNextPoint()
@@ -216,6 +231,7 @@ public partial class Main : Node2D
 		_ui.SetMatchHudState(
 			_playerCountry,
 			_opponentCountry,
+			_activeLevel,
 			_playerScore,
 			_opponentScore,
 			_isPlayerServing,
@@ -228,7 +244,7 @@ public partial class Main : Node2D
 		_waitingForBotServe = false;
 		Vector2 origin = new Vector2(_pendingBotServeFromX, -8.2f);
 		_ball.ResetForServe(origin, 1.15f);
-		_ball.LaunchTowards(new Vector2(_pendingBotServeTargetX, 6.8f), 1.08f, ShotType.Flat, CourtSide.Top);
+		_ball.LaunchTowards(new Vector2(_pendingBotServeTargetX, 6.8f), 1.08f * _opponentCountry.BotShotTimeScale, ShotType.Flat, CourtSide.Top);
 		_effects.SpawnSparks(origin, 1.15f, new Color("FFE4E6"), 8);
 		RefreshHud();
 	}
@@ -384,6 +400,11 @@ public partial class Main : Node2D
 
 		if (_playerScore >= TargetPointsToWin || _opponentScore >= TargetPointsToWin)
 		{
+			if (_playerScore > _opponentScore)
+			{
+				_progress.RecordVictory(_activeLevel);
+			}
+
 			_state = GameState.MatchEnded;
 			_touchInput.InputEnabled = false;
 			_waitingMatchOverScreen = true;
