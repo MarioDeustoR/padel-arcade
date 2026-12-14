@@ -1,0 +1,19 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 2012
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "padel-arcade", "padel-arcade.csproj", "{38CE429F-878B-45D2-ABF6-FED90D9FAFD0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+	Debug|Any CPU = Debug|Any CPU
+	ExportDebug|Any CPU = ExportDebug|Any CPU
+	ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{38CE429F-878B-45D2-ABF6-FED90D9FAFD0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{38CE429F-878B-45D2-ABF6-FED90D9FAFD0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{38CE429F-878B-45D2-ABF6-FED90D9FAFD0}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{38CE429F-878B-45D2-ABF6-FED90D9FAFD0}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{38CE429F-878B-45D2-ABF6-FED90D9FAFD0}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{38CE429F-878B-45D2-ABF6-FED90D9FAFD0}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+	EndGlobalSection
+EndGlobal

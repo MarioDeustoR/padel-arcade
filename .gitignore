@@ -1,0 +1,20 @@
+# Godot 4+
+.godot/
+.mono/
+/android/
+export_presets.cfg
+*.translation
+
+# .NET / C#
+[Bb]in/
+[Oo]bj/
+.vs/
+.vscode/
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+
+# OS
+.DS_Store
+Thumbs.db
