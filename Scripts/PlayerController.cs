@@ -5,20 +5,13 @@ namespace PadelArcade;
 
 public partial class PlayerController : Node2D
 {
-	private const float HitReachMeters = 1.85f;
+	private const float HitReachMeters = 1.95f;
 	private const float MaxHitHeightZ = 3.20f;
-	private const float AutoAssistMaxSpeed = 4.6f;
-	private const float LungeMaxSpeed = 8.2f;
-	private const float LungeEngageDistance = 2.85f;
 	private const float SwingDuration = 0.22f;
 
-	private static readonly Color BodyColor = new Color("38BDF8");
-	private static readonly Color BorderColor = new Color("F8FAFC");
-	private static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.34f);
-	private static readonly Color ReachFillColor = new Color("38BDF8", 0.06f);
+	private static readonly Color ReachFillColor = new Color("38BDF8", 0.05f);
 	private static readonly Color ReachRingColor = new Color("7DD3FC", 0.22f);
-	private static readonly Color ArmedRingColor = new Color("FDE047", 0.42f);
-	private static readonly Color PaddleHeadColor = new Color("0F172A");
+	private static readonly Color ArmedRingColor = new Color("FDE047", 0.45f);
 
 	private PadelBall? _ball;
 	private TouchInputController? _touchInput;
@@ -27,6 +20,9 @@ public partial class PlayerController : Node2D
 	private bool _wasBallIncoming;
 	private double _ballIncomingSinceSec;
 	private bool _isSwipeArmed;
+	private float _stridePhase;
+	private float _strideBlend;
+	private float _lateralLean;
 
 	public Vector2 PositionMeters { get; private set; } = new Vector2(0f, 7.6f);
 
@@ -42,9 +38,12 @@ public partial class PlayerController : Node2D
 	{
 		PositionMeters = new Vector2(0f, 7.6f);
 		_swingTimer = 0f;
-		_accentColor = BodyColor;
+		_accentColor = new Color("38BDF8");
 		_wasBallIncoming = false;
 		_isSwipeArmed = false;
+		_stridePhase = 0f;
+		_strideBlend = 0f;
+		_lateralLean = 0f;
 		QueueRedraw();
 	}
 
@@ -65,41 +64,27 @@ public partial class PlayerController : Node2D
 		}
 
 		_wasBallIncoming = isBallIncoming;
-		bool hasSwipe = isBallIncoming && _touchInput.HasBufferedSwipeAfter(now, _ballIncomingSinceSec);
 
+		Vector2 prevPos = PositionMeters;
 		Vector2 dragDelta = _touchInput.ConsumeDragDeltaMeters();
 		PositionMeters += dragDelta;
-
-		if (isBallIncoming)
-		{
-			if (hasSwipe && _ball.PositionMeters.Y > -0.4f && PositionMeters.DistanceTo(_ball.PositionMeters) <= LungeEngageDistance)
-			{
-				Vector2 lungeTarget = _ball.PredictPositionAfter(0.08f);
-				lungeTarget = new Vector2(
-					Mathf.Clamp(lungeTarget.X, -4.65f, 4.65f),
-					Mathf.Clamp(lungeTarget.Y, 0.85f, 9.65f)
-				);
-				PositionMeters += (lungeTarget - PositionMeters).LimitLength(LungeMaxSpeed * dt);
-			}
-			else
-			{
-				Vector2 predicted = _ball.PredictPositionAfter(0.18f);
-				float targetX = Mathf.Clamp(predicted.X, -4.4f, 4.4f);
-				float targetY = predicted.Y > 9.4f && _ball.BouncesInTargetSide == 0
-					? 7.4f
-					: Mathf.Clamp(predicted.Y + 0.50f, 1.10f, 9.30f);
-
-				Vector2 toTarget = new Vector2(targetX, targetY) - PositionMeters;
-				float assistScale = dragDelta.LengthSquared() > 0.002f ? 0.35f : 1.0f;
-				Vector2 assistStep = toTarget.LimitLength(AutoAssistMaxSpeed * assistScale * dt);
-				PositionMeters += assistStep;
-			}
-		}
 
 		PositionMeters = new Vector2(
 			Mathf.Clamp(PositionMeters.X, -4.65f, 4.65f),
 			Mathf.Clamp(PositionMeters.Y, 0.85f, 9.65f)
 		);
+
+		Vector2 moved = PositionMeters - prevPos;
+		float moveDist = moved.Length();
+		float safeDt = Mathf.Max(dt, 0.001f);
+		if (moveDist > 0.002f)
+		{
+			_stridePhase += moveDist * 5.2f;
+		}
+
+		float speed = moveDist / safeDt;
+		_strideBlend = Mathf.MoveToward(_strideBlend, speed > 0.25f ? 1f : 0f, dt * 10f);
+		_lateralLean = Mathf.Lerp(_lateralLean, Mathf.Clamp(moved.X / safeDt * 0.14f, -1f, 1f), dt * 14f);
 
 		TryExecuteShot(now);
 		_isSwipeArmed = isBallIncoming && _touchInput.HasBufferedSwipeAfter(now, _ballIncomingSinceSec);
@@ -210,20 +195,19 @@ public partial class PlayerController : Node2D
 		DrawCircle(screenPos, reachPx, ReachFillColor, true, -1f, true);
 		DrawCircle(screenPos, reachPx, _isSwipeArmed ? ArmedRingColor : ReachRingColor, false, _isSwipeArmed ? 2.4f : 1.5f, true);
 
-		DrawCircle(screenPos + new Vector2(4f, 6f), 14f, ShadowColor, true, -1f, true);
-
 		float swingProgress = 1f - (_swingTimer / SwingDuration);
-		float swingAngle = _swingTimer > 0f ? Mathf.Lerp(-2.1f, -0.45f, swingProgress) : -0.95f;
-		Vector2 paddleDir = new Vector2(Mathf.Cos(swingAngle), Mathf.Sin(swingAngle));
-		Vector2 paddleHandle = screenPos + paddleDir * 14f;
-		Vector2 paddleCenter = screenPos + paddleDir * 24f;
-
-		DrawLine(screenPos + paddleDir * 8f, paddleCenter, BorderColor, 4f, true);
-		DrawCircle(paddleCenter, 8.5f, _swingTimer > 0f ? _accentColor : BorderColor, true, -1f, true);
-		DrawCircle(paddleCenter, 6.0f, PaddleHeadColor, true, -1f, true);
-		DrawCircle(paddleHandle, 2.5f, BorderColor, true, -1f, true);
-
-		DrawCircle(screenPos, 15f, BorderColor, true, -1f, true);
-		DrawCircle(screenPos, 12f, BodyColor, true, -1f, true);
+		CharacterDrawer.DrawCharacter(
+			this,
+			screenPos,
+			-1f,
+			CharacterStyle.PlayerDefault,
+			_stridePhase,
+			_strideBlend,
+			_lateralLean,
+			_isSwipeArmed,
+			swingProgress,
+			_swingTimer > 0f,
+			_accentColor
+		);
 	}
 }

@@ -36,7 +36,7 @@ public partial class TouchInputController : Node
 	private const float MinFastSwipeDistPx = 24f;
 	private const float MinFastSwipeUpPx = 10f;
 	private const float FastSwipeSpeedPx = 380f;
-	private const float DragSensitivity = 1.35f;
+	private const float DragSensitivity = 1.45f;
 
 	private readonly List<TouchSample> _samples = new List<TouchSample>(24);
 	private int _activeFingerIndex = -1;

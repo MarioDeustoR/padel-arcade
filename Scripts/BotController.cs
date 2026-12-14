@@ -11,14 +11,14 @@ public partial class BotController : Node2D
 	private const float MaxHitHeightZ = 2.65f;
 	private const float SwingDuration = 0.22f;
 
-	private static readonly Color BodyColor = new Color("FB7185");
-	private static readonly Color BorderColor = new Color("FFE4E6");
-	private static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.34f);
-	private static readonly Color PaddleHeadColor = new Color("0F172A");
+	private static readonly Color SwingAccentColor = new Color("FB7185");
 
 	private PadelBall? _ball;
 	private float _hitCooldown;
 	private float _swingTimer;
+	private float _stridePhase;
+	private float _strideBlend;
+	private float _lateralLean;
 
 	public Vector2 PositionMeters { get; private set; } = new Vector2(0f, -7.2f);
 
@@ -34,6 +34,9 @@ public partial class BotController : Node2D
 		PositionMeters = new Vector2(0f, -7.2f);
 		_hitCooldown = 0f;
 		_swingTimer = 0f;
+		_stridePhase = 0f;
+		_strideBlend = 0f;
+		_lateralLean = 0f;
 		QueueRedraw();
 	}
 
@@ -54,6 +57,8 @@ public partial class BotController : Node2D
 		{
 			_swingTimer = Mathf.Max(0f, _swingTimer - dt);
 		}
+
+		Vector2 prevPos = PositionMeters;
 
 		if (_ball.IsLiveRally && !_ball.HasExitedOutWinner && _ball.TargetSide == CourtSide.Top)
 		{
@@ -79,6 +84,18 @@ public partial class BotController : Node2D
 			Vector2 home = new Vector2(0f, -7.0f);
 			PositionMeters += (home - PositionMeters).LimitLength(IdleReturnSpeed * dt);
 		}
+
+		Vector2 moved = PositionMeters - prevPos;
+		float moveDist = moved.Length();
+		float safeDt = Mathf.Max(dt, 0.001f);
+		if (moveDist > 0.002f)
+		{
+			_stridePhase += moveDist * 5.2f;
+		}
+
+		float speed = moveDist / safeDt;
+		_strideBlend = Mathf.MoveToward(_strideBlend, speed > 0.25f ? 1f : 0f, dt * 10f);
+		_lateralLean = Mathf.Lerp(_lateralLean, Mathf.Clamp(-moved.X / safeDt * 0.14f, -1f, 1f), dt * 14f);
 
 		TryReturnShot();
 		QueueRedraw();
@@ -143,19 +160,20 @@ public partial class BotController : Node2D
 	public override void _Draw()
 	{
 		Vector2 screenPos = CourtConfig.MetersToScreen(PositionMeters);
-
-		DrawCircle(screenPos + new Vector2(4f, 6f), 14f, ShadowColor, true, -1f, true);
-
 		float swingProgress = 1f - (_swingTimer / SwingDuration);
-		float swingAngle = _swingTimer > 0f ? Mathf.Lerp(0.45f, 2.1f, swingProgress) : 1.0f;
-		Vector2 paddleDir = new Vector2(Mathf.Cos(swingAngle), Mathf.Sin(swingAngle));
-		Vector2 paddleCenter = screenPos + paddleDir * 24f;
 
-		DrawLine(screenPos + paddleDir * 8f, paddleCenter, BorderColor, 4f, true);
-		DrawCircle(paddleCenter, 8.5f, BorderColor, true, -1f, true);
-		DrawCircle(paddleCenter, 6.0f, PaddleHeadColor, true, -1f, true);
-
-		DrawCircle(screenPos, 15f, BorderColor, true, -1f, true);
-		DrawCircle(screenPos, 12f, BodyColor, true, -1f, true);
+		CharacterDrawer.DrawCharacter(
+			this,
+			screenPos,
+			1f,
+			CharacterStyle.BotDefault,
+			_stridePhase,
+			_strideBlend,
+			_lateralLean,
+			false,
+			swingProgress,
+			_swingTimer > 0f,
+			SwingAccentColor
+		);
 	}
 }
