@@ -4,6 +4,15 @@ namespace PadelArcade;
 
 public partial class Main : Node2D
 {
+	private enum GameState
+	{
+		Menu,
+		Playing,
+		MatchEnded
+	}
+
+	private const int TargetPointsToWin = 7;
+
 	private Camera2D _camera = null!;
 	private PadelCourt _court = null!;
 	private BotController _bot = null!;
@@ -11,10 +20,24 @@ public partial class Main : Node2D
 	private PadelBall _ball = null!;
 	private ImpactEffects _effects = null!;
 	private TouchInputController _touchInput = null!;
+	private GameUiOverlay _ui = null!;
+
+	private GameState _state = GameState.Menu;
+	private CountryTheme _playerCountry = GameThemes.AllCountries[6];
+	private CountryTheme _opponentCountry = GameThemes.AllCountries[0];
+	private int _playerScore;
+	private int _opponentScore;
+	private bool _isPlayerServing = true;
 
 	private float _shakeTrauma;
-	private float _serveDelayTimer = 0.6f;
-	private bool _waitingForServe = true;
+	private float _botServeDelayTimer;
+	private bool _waitingForBotServe;
+	private float _nextPointDelayTimer;
+	private bool _waitingNextPoint;
+	private float _matchOverDelayTimer;
+	private bool _waitingMatchOverScreen;
+	private float _pendingBotServeFromX;
+	private float _pendingBotServeTargetX;
 	private ulong _hitstopEndMsec;
 	private bool _hitstopActive;
 
@@ -27,6 +50,7 @@ public partial class Main : Node2D
 		_ball = GetNode<PadelBall>("Ball");
 		_effects = GetNode<ImpactEffects>("Effects");
 		_touchInput = GetNode<TouchInputController>("TouchInput");
+		_ui = GetNode<GameUiOverlay>("UiLayer/UiOverlay");
 
 		_player.Setup(_ball, _touchInput);
 		_bot.Setup(_ball);
@@ -37,7 +61,11 @@ public partial class Main : Node2D
 		_player.ShotHit += OnPlayerShotHit;
 		_bot.ShotHit += OnBotShotHit;
 
-		_ball.ResetForServe(new Vector2(0f, -8.2f), 1.15f);
+		_ui.StartCampaignRequested += OnStartCampaignRequested;
+		_ui.RematchRequested += OnRematchRequested;
+		_ui.ReturnToMenuRequested += ReturnToMainMenu;
+
+		ReturnToMainMenu();
 	}
 
 	public override void _ExitTree()
@@ -56,20 +84,153 @@ public partial class Main : Node2D
 		float dt = (float)delta;
 		UpdateCameraShake(dt);
 
-		if (Input.IsKeyPressed(Key.R))
+		if (_state == GameState.Playing)
 		{
-			StartNewServe(0.15f);
-			return;
-		}
-
-		if (_waitingForServe)
-		{
-			_serveDelayTimer -= dt;
-			if (_serveDelayTimer <= 0f)
+			if (Input.IsKeyPressed(Key.R))
 			{
-				ExecuteServe();
+				PrepareNextPoint();
+				return;
+			}
+
+			if (_waitingNextPoint)
+			{
+				_nextPointDelayTimer -= dt;
+				if (_nextPointDelayTimer <= 0f)
+				{
+					_waitingNextPoint = false;
+					PrepareNextPoint();
+				}
+			}
+			else if (_waitingForBotServe)
+			{
+				_botServeDelayTimer -= dt;
+				if (_botServeDelayTimer <= 0f)
+				{
+					ExecuteBotServe();
+				}
 			}
 		}
+		else if (_state == GameState.MatchEnded && _waitingMatchOverScreen)
+		{
+			_matchOverDelayTimer -= dt;
+			if (_matchOverDelayTimer <= 0f)
+			{
+				_waitingMatchOverScreen = false;
+				_ui.SetScreen(UiScreen.MatchOver);
+			}
+		}
+	}
+
+	private void ReturnToMainMenu()
+	{
+		_state = GameState.Menu;
+		_waitingForBotServe = false;
+		_waitingNextPoint = false;
+		_waitingMatchOverScreen = false;
+		_touchInput.InputEnabled = false;
+		_touchInput.ClearBuffer();
+
+		CourtConfig.SetSymmetricVerticalCenter(false);
+		_playerCountry = GameThemes.GetCountryById("esp");
+		_opponentCountry = GameThemes.GetCountryById("mex");
+
+		_court.SetMatchVisuals(GameThemes.AllTurfs[0], _opponentCountry, _playerCountry);
+		_player.SetStyle(_playerCountry.CharacterStyle);
+		_bot.ApplyCountryProfile(_opponentCountry);
+		_player.ResetPosition();
+		_bot.ResetPosition();
+		_ball.ResetForServe(new Vector2(0f, -8.2f), 1.15f);
+		_ui.SetScreen(UiScreen.MainMenu);
+	}
+
+	private void OnStartCampaignRequested()
+	{
+		StartQuickCampaignMatch();
+	}
+
+	private void OnRematchRequested()
+	{
+		StartQuickCampaignMatch();
+	}
+
+	private void StartQuickCampaignMatch()
+	{
+		_state = GameState.Playing;
+		_waitingForBotServe = false;
+		_waitingNextPoint = false;
+		_waitingMatchOverScreen = false;
+
+		CourtConfig.SetSymmetricVerticalCenter(false);
+		CourtTurfPalette turf = GameThemes.GetRandomTurf();
+		_playerCountry = GameThemes.GetCountryById("esp");
+		int randomCountryIdx = (int)(GD.Randi() % (uint)GameThemes.AllCountries.Count);
+		_opponentCountry = GameThemes.AllCountries[randomCountryIdx];
+
+		_court.SetMatchVisuals(turf, _opponentCountry, _playerCountry);
+		_player.SetStyle(_playerCountry.CharacterStyle);
+		_bot.ApplyCountryProfile(_opponentCountry);
+
+		_playerScore = 0;
+		_opponentScore = 0;
+
+		_touchInput.ClearBuffer();
+		_touchInput.InputEnabled = true;
+		_ui.SetScreen(UiScreen.InMatch);
+
+		PrepareNextPoint();
+		_effects.SpawnCallout($"VS {_opponentCountry.Name.ToUpper()}", new Vector2(0f, -2.5f), _opponentCountry.ExteriorAccent, 24);
+	}
+
+	private void PrepareNextPoint()
+	{
+		int totalPoints = _playerScore + _opponentScore;
+		_isPlayerServing = totalPoints == 0 || (((totalPoints + 1) / 2) % 2 == 0);
+		float serveSideX = totalPoints % 2 == 0 ? 1.85f : -1.85f;
+
+		_touchInput.ClearBuffer();
+		_waitingNextPoint = false;
+
+		if (_isPlayerServing)
+		{
+			_waitingForBotServe = false;
+			_player.SetPositionMeters(new Vector2(serveSideX, 8.2f));
+			_bot.SetPositionMeters(new Vector2(-serveSideX, -7.2f));
+			_ball.StartPlayerServeToss(new Vector2(serveSideX, 7.55f));
+		}
+		else
+		{
+			_player.SetPositionMeters(new Vector2(serveSideX, 7.8f));
+			_bot.SetPositionMeters(new Vector2(-serveSideX, -8.2f));
+			_ball.ResetForServe(new Vector2(-serveSideX, -8.2f), 1.15f);
+			_pendingBotServeFromX = -serveSideX;
+			_pendingBotServeTargetX = serveSideX * 0.85f;
+			_waitingForBotServe = true;
+			_botServeDelayTimer = 0.85f;
+		}
+
+		RefreshHud();
+	}
+
+	private void RefreshHud()
+	{
+		_ui.SetMatchHudState(
+			_playerCountry,
+			_opponentCountry,
+			_playerScore,
+			_opponentScore,
+			_isPlayerServing,
+			_ball.IsWaitingPlayerServe
+		);
+	}
+
+	private void ExecuteBotServe()
+	{
+		_waitingForBotServe = false;
+		Vector2 origin = new Vector2(_pendingBotServeFromX, -8.2f);
+		_ball.ResetForServe(origin, 1.15f);
+		_ball.LaunchTowards(new Vector2(_pendingBotServeTargetX, 6.8f), 1.08f, ShotType.Flat, CourtSide.Top);
+		_effects.SpawnSparks(origin, 1.15f, new Color("FFE4E6"), 8);
+		RefreshHud();
 	}
 
 	private void UpdateCameraShake(float dt)
@@ -99,25 +260,6 @@ public partial class Main : Node2D
 		Engine.TimeScale = 0.08;
 		_hitstopEndMsec = Time.GetTicksMsec() + durationMsec;
 		_hitstopActive = true;
-	}
-
-	private void StartNewServe(float delay)
-	{
-		_waitingForServe = true;
-		_serveDelayTimer = delay;
-		_touchInput.ClearBuffer();
-		_player.ResetPosition();
-		_bot.ResetPosition();
-		_ball.ResetForServe(new Vector2(0f, -8.2f), 1.15f);
-	}
-
-	private void ExecuteServe()
-	{
-		_waitingForServe = false;
-		float targetX = (float)GD.RandRange(-1.8, 1.8);
-		_ball.ResetForServe(new Vector2(0f, -8.2f), 1.15f);
-		_ball.LaunchTowards(new Vector2(targetX, 7.4f), 1.12f, ShotType.Flat, CourtSide.Top);
-		_effects.SpawnSparks(new Vector2(0f, -8.2f), 1.15f, new Color("FFE4E6"), 8);
 	}
 
 	private void OnBallGroundBounced(BounceInfo info)
@@ -156,6 +298,8 @@ public partial class Main : Node2D
 
 	private void OnPlayerShotHit(ShotType shot, Vector2 hitPosMeters)
 	{
+		RefreshHud();
+
 		Color sparkColor = shot switch
 		{
 			ShotType.Smash => new Color("FBBF24"),
@@ -222,7 +366,41 @@ public partial class Main : Node2D
 				break;
 		}
 
-		_waitingForServe = true;
-		_serveDelayTimer = 1.0f;
+		if (_state != GameState.Playing)
+		{
+			return;
+		}
+
+		if (outcome.WinnerSide == CourtSide.Bottom)
+		{
+			_playerScore++;
+		}
+		else
+		{
+			_opponentScore++;
+		}
+
+		RefreshHud();
+
+		if (_playerScore >= TargetPointsToWin || _opponentScore >= TargetPointsToWin)
+		{
+			_state = GameState.MatchEnded;
+			_touchInput.InputEnabled = false;
+			_waitingMatchOverScreen = true;
+			_matchOverDelayTimer = 0.95f;
+			return;
+		}
+
+		if (_playerScore == TargetPointsToWin - 1 && _opponentScore == TargetPointsToWin - 1)
+		{
+			_effects.SpawnCallout("¡PUNTO DE ORO!", new Vector2(0f, 0.5f), new Color("FACC15"), 26);
+		}
+		else if (_playerScore == TargetPointsToWin - 1 || _opponentScore == TargetPointsToWin - 1)
+		{
+			_effects.SpawnCallout("PUNTO DE PARTIDO", new Vector2(0f, 0.5f), new Color("38BDF8"), 22);
+		}
+
+		_waitingNextPoint = true;
+		_nextPointDelayTimer = 1.05f;
 	}
 }

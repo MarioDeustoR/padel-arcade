@@ -45,8 +45,16 @@ public partial class TouchInputController : Node
 	private bool _hasBufferedSwipe;
 	private SwipeIntent _bufferedSwipe;
 
+	public bool InputEnabled { get; set; } = true;
+	public Rect2 IgnoredTopButtonRect { get; set; } = new Rect2(0f, 0f, 88f, 78f);
+
 	public override void _Input(InputEvent @event)
 	{
+		if (!InputEnabled)
+		{
+			return;
+		}
+
 		double now = Time.GetTicksMsec() / 1000.0;
 
 		if (@event is InputEventScreenTouch touch)
@@ -63,6 +71,11 @@ public partial class TouchInputController : Node
 	{
 		if (touch.Pressed)
 		{
+			if (IgnoredTopButtonRect.HasPoint(touch.Position))
+			{
+				return;
+			}
+
 			if (_activeFingerIndex == -1)
 			{
 				_activeFingerIndex = touch.Index;

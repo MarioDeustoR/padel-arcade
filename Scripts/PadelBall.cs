@@ -27,6 +27,7 @@ public partial class PadelBall : Node2D
 	private readonly List<TrailPoint> _trail = new List<TrailPoint>(MaxTrailCount);
 	private bool _isSimulating;
 	private float _haloPulse;
+	private float _serveBouncePhase;
 
 	public Vector2 PositionMeters { get; private set; }
 	public float HeightZ { get; private set; }
@@ -39,6 +40,7 @@ public partial class PadelBall : Node2D
 	public int BouncesInTargetSide { get; private set; }
 	public bool IsLiveRally { get; private set; }
 	public bool HasExitedOutWinner { get; private set; }
+	public bool IsWaitingPlayerServe { get; private set; }
 
 	public event Action<WallHitInfo>? WallHit;
 	public event Action<BounceInfo>? GroundBounced;
@@ -56,7 +58,27 @@ public partial class PadelBall : Node2D
 		BouncesInTargetSide = 0;
 		IsLiveRally = false;
 		HasExitedOutWinner = false;
+		IsWaitingPlayerServe = false;
 		_isSimulating = false;
+		_trail.Clear();
+		QueueRedraw();
+	}
+
+	public void StartPlayerServeToss(Vector2 positionMeters)
+	{
+		PositionMeters = positionMeters;
+		HeightZ = 0.95f;
+		VelocityXY = Vector2.Zero;
+		VelocityZ = 0f;
+		ActiveShotType = ShotType.Flat;
+		VisualShotType = ShotType.Flat;
+		LastHitterSide = CourtSide.Top;
+		BouncesInTargetSide = 0;
+		IsLiveRally = false;
+		HasExitedOutWinner = false;
+		IsWaitingPlayerServe = true;
+		_isSimulating = false;
+		_serveBouncePhase = 0f;
 		_trail.Clear();
 		QueueRedraw();
 	}
@@ -75,6 +97,7 @@ public partial class PadelBall : Node2D
 		BouncesInTargetSide = 0;
 		IsLiveRally = true;
 		HasExitedOutWinner = false;
+		IsWaitingPlayerServe = false;
 		_isSimulating = true;
 		_trail.Clear();
 		QueueRedraw();
@@ -95,6 +118,14 @@ public partial class PadelBall : Node2D
 	{
 		float dt = (float)delta;
 		_haloPulse += dt * 7f;
+
+		if (IsWaitingPlayerServe)
+		{
+			_serveBouncePhase += dt * 3.4f;
+			HeightZ = 0.22f + Mathf.Abs(Mathf.Sin(_serveBouncePhase)) * 1.05f;
+			QueueRedraw();
+			return;
+		}
 
 		if (!_isSimulating)
 		{

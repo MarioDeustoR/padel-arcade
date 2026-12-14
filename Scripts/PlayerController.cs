@@ -41,17 +41,22 @@ public partial class PlayerController : Node2D
 		QueueRedraw();
 	}
 
-	public void ResetPosition()
+	public void SetPositionMeters(Vector2 pos)
 	{
-		PositionMeters = new Vector2(0f, 7.6f);
+		PositionMeters = pos;
 		_swingTimer = 0f;
-		_accentColor = new Color("38BDF8");
+		_accentColor = _style.PaddleFrameColor;
 		_wasBallIncoming = false;
 		_isSwipeArmed = false;
-		_stridePhase = 0f;
 		_strideBlend = 0f;
 		_lateralLean = 0f;
 		QueueRedraw();
+	}
+
+	public void ResetPosition()
+	{
+		SetPositionMeters(new Vector2(0f, 7.6f));
+		_stridePhase = 0f;
 	}
 
 	public override void _PhysicsProcess(double delta)
@@ -63,7 +68,8 @@ public partial class PlayerController : Node2D
 
 		float dt = (float)delta;
 		double now = Time.GetTicksMsec() / 1000.0;
-		bool isBallIncoming = _ball.IsLiveRally && !_ball.HasExitedOutWinner && _ball.LastHitterSide == CourtSide.Top;
+		bool isBallIncoming = (_ball.IsLiveRally && !_ball.HasExitedOutWinner && _ball.LastHitterSide == CourtSide.Top)
+			|| _ball.IsWaitingPlayerServe;
 
 		if (isBallIncoming && !_wasBallIncoming)
 		{
@@ -113,6 +119,27 @@ public partial class PlayerController : Node2D
 
 		if (!_touchInput.HasBufferedSwipeAfter(now, _ballIncomingSinceSec))
 		{
+			return;
+		}
+
+		if (_ball.IsWaitingPlayerServe)
+		{
+			if (PositionMeters.DistanceTo(_ball.PositionMeters) > 2.60f)
+			{
+				return;
+			}
+
+			SwipeIntent serveSwipe = _touchInput.ConsumeBufferedSwipe();
+			float serveTargetX = Mathf.Clamp(serveSwipe.AimX * 3.6f, -4.0f, 4.0f);
+			if (Mathf.Abs(serveTargetX) < 0.8f)
+			{
+				serveTargetX = PositionMeters.X >= 0f ? -2.4f : 2.4f;
+			}
+
+			_ball.LaunchTowards(new Vector2(serveTargetX, -6.2f), 0.90f, ShotType.Flat, CourtSide.Bottom);
+			_swingTimer = SwingDuration;
+			_accentColor = GetAccentForShot(ShotType.Flat);
+			ShotHit?.Invoke(ShotType.Flat, _ball.PositionMeters);
 			return;
 		}
 

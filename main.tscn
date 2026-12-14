@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://Scripts/PadelBall.cs" id="5_ball"]
 [ext_resource type="Script" path="res://Scripts/ImpactEffects.cs" id="6_effects"]
 [ext_resource type="Script" path="res://Scripts/TouchInputController.cs" id="7_input"]
+[ext_resource type="Script" path="res://Scripts/GameUiOverlay.cs" id="8_ui"]
 
 [node name="Main" type="Node2D" unique_id=313751656]
 script = ExtResource("1_ig7tw")
@@ -31,3 +32,14 @@ script = ExtResource("6_effects")
 
 [node name="TouchInput" type="Node" parent="."]
 script = ExtResource("7_input")
+
+[node name="UiLayer" type="CanvasLayer" parent="."]
+
+[node name="UiOverlay" type="Control" parent="UiLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("8_ui")
