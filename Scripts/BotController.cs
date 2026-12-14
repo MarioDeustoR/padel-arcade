@@ -124,14 +124,14 @@ public partial class BotController : Node2D
 			shot = ShotType.Flat;
 			targetX = GD.Randf() < 0.5f ? -4.2f : 4.2f;
 			targetY = 4.6f;
-			flightTime = 0.72f;
+			flightTime = 0.82f;
 		}
 		else
 		{
 			shot = ShotType.Flat;
 			targetX = (float)GD.RandRange(-4.1, 4.1);
 			targetY = (float)GD.RandRange(7.8, 9.1);
-			flightTime = (float)GD.RandRange(0.76, 0.92);
+			flightTime = (float)GD.RandRange(0.86, 1.04);
 		}
 
 		_ball.LaunchTowards(new Vector2(targetX, targetY), flightTime, shot, CourtSide.Top);

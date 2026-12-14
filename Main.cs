@@ -116,7 +116,7 @@ public partial class Main : Node2D
 		_waitingForServe = false;
 		float targetX = (float)GD.RandRange(-1.8, 1.8);
 		_ball.ResetForServe(new Vector2(0f, -8.2f), 1.15f);
-		_ball.LaunchTowards(new Vector2(targetX, 7.4f), 0.96f, ShotType.Flat, CourtSide.Top);
+		_ball.LaunchTowards(new Vector2(targetX, 7.4f), 1.12f, ShotType.Flat, CourtSide.Top);
 		_effects.SpawnSparks(new Vector2(0f, -8.2f), 1.15f, new Color("FFE4E6"), 8);
 	}
 

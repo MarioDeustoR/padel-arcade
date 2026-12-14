@@ -28,22 +28,19 @@ public partial class TouchInputController : Node
 		public double TimeSec;
 	}
 
-	private const double BufferWindowSec = 0.28;
-	private const double SampleHistorySec = 0.14;
-	private const double SwipeWindowSec = 0.09;
-	private const double SwipeCooldownSec = 0.24;
-	private const float MinSwipeDistPx = 52f;
-	private const float MinSwipeUpPx = 22f;
-	private const float FastSwipeSpeedPx = 820f;
+	private const double BufferWindowSec = 0.55;
+	private const double SampleHistorySec = 0.26;
+	private const double FastWindowSec = 0.10;
+	private const double LobWindowSec = 0.15;
+	private const double ReleaseWindowSec = 0.22;
+	private const float MinFastSwipeDistPx = 24f;
+	private const float MinFastSwipeUpPx = 10f;
+	private const float FastSwipeSpeedPx = 380f;
 	private const float DragSensitivity = 1.35f;
 
-	private readonly List<TouchSample> _samples = new List<TouchSample>(16);
+	private readonly List<TouchSample> _samples = new List<TouchSample>(24);
 	private int _activeFingerIndex = -1;
-	private Vector2 _touchStartPos;
-	private double _touchStartTime;
-	private bool _triggeredSwipeThisTouch;
-	private double _lastSwipeTime = -10.0;
-	private double _suppressMoveUntil = -10.0;
+	private double _lastFastSwipeTime = -10.0;
 	private Vector2 _accumulatedDragPixels;
 	private bool _hasBufferedSwipe;
 	private SwipeIntent _bufferedSwipe;
@@ -69,26 +66,32 @@ public partial class TouchInputController : Node
 			if (_activeFingerIndex == -1)
 			{
 				_activeFingerIndex = touch.Index;
-				_touchStartPos = touch.Position;
-				_touchStartTime = now;
-				_triggeredSwipeThisTouch = false;
 				_samples.Clear();
 				_samples.Add(new TouchSample { Pos = touch.Position, TimeSec = now });
 			}
 		}
 		else if (touch.Index == _activeFingerIndex)
 		{
-			if (!_triggeredSwipeThisTouch)
+			if (_samples.Count > 0)
 			{
-				double totalElapsed = now - _touchStartTime;
-				if (totalElapsed <= 0.50)
+				TouchSample anchor = FindWindowAnchor(now, ReleaseWindowSec);
+				Vector2 recentDelta = touch.Position - anchor.Pos;
+				double elapsed = Math.Max(now - anchor.TimeSec, 0.03);
+
+				if (recentDelta.Y < -16f && recentDelta.Length() >= 22f)
 				{
-					Vector2 totalDelta = touch.Position - _touchStartPos;
-					if (totalDelta.Y < -30f && totalDelta.Length() >= 40f)
+					float recentSpeed = recentDelta.Length() / (float)elapsed;
+					if (recentSpeed < 520f)
 					{
-						float speed = totalDelta.Length() / (float)Math.Max(totalElapsed, 0.03);
-						bool isLob = speed < FastSwipeSpeedPx;
-						RegisterSwipe(totalDelta, speed, isLob, now);
+						if (now - _lastFastSwipeTime > 0.12)
+						{
+							RegisterSwipe(recentDelta, recentSpeed, true, now);
+						}
+					}
+					else
+					{
+						_lastFastSwipeTime = now;
+						RegisterSwipe(recentDelta, recentSpeed, false, now);
 					}
 				}
 			}
@@ -108,16 +111,21 @@ public partial class TouchInputController : Node
 		_samples.Add(new TouchSample { Pos = drag.Position, TimeSec = now });
 		PruneOldSamples(now);
 
-		bool isFastUpwardSwipe = TryGetRecentWindow(now, out Vector2 delta, out float speed);
-		float moveScale = (isFastUpwardSwipe || now < _suppressMoveUntil) ? 0.22f : 1.0f;
-		_accumulatedDragPixels += drag.Relative * moveScale;
+		_accumulatedDragPixels += drag.Relative;
 
-		if (!_triggeredSwipeThisTouch && now - _lastSwipeTime >= SwipeCooldownSec && isFastUpwardSwipe)
+		if (TryGetWindowGesture(now, FastWindowSec, MinFastSwipeDistPx, MinFastSwipeUpPx, 0.015, out Vector2 fastDelta, out float fastSpeed)
+			&& fastSpeed >= FastSwipeSpeedPx)
 		{
-			_triggeredSwipeThisTouch = true;
-			_lastSwipeTime = now;
-			_suppressMoveUntil = now + 0.09;
-			RegisterSwipe(delta, speed, false, now);
+			_lastFastSwipeTime = now;
+			RegisterSwipe(fastDelta, fastSpeed, false, now);
+		}
+		else if (now - _lastFastSwipeTime > 0.18
+			&& TryGetWindowGesture(now, LobWindowSec, 30f, 30f, 0.04, out Vector2 lobDelta, out float lobSpeed)
+			&& lobSpeed >= 210f
+			&& lobSpeed < FastSwipeSpeedPx
+			&& Mathf.Abs(lobDelta.X) <= -lobDelta.Y * 1.15f)
+		{
+			RegisterSwipe(lobDelta, lobSpeed, true, now);
 		}
 	}
 
@@ -129,20 +137,12 @@ public partial class TouchInputController : Node
 		}
 	}
 
-	private bool TryGetRecentWindow(double now, out Vector2 delta, out float speed)
+	private TouchSample FindWindowAnchor(double now, double windowSec)
 	{
-		delta = Vector2.Zero;
-		speed = 0f;
-
-		if (_samples.Count < 2)
-		{
-			return false;
-		}
-
 		TouchSample anchor = _samples[0];
 		for (int i = _samples.Count - 1; i >= 0; i--)
 		{
-			if (now - _samples[i].TimeSec <= SwipeWindowSec)
+			if (now - _samples[i].TimeSec <= windowSec)
 			{
 				anchor = _samples[i];
 			}
@@ -152,27 +152,41 @@ public partial class TouchInputController : Node
 			}
 		}
 
+		return anchor;
+	}
+
+	private bool TryGetWindowGesture(double now, double windowSec, float minDistPx, float minUpPx, double minElapsedSec, out Vector2 delta, out float speed)
+	{
+		delta = Vector2.Zero;
+		speed = 0f;
+
+		if (_samples.Count < 2)
+		{
+			return false;
+		}
+
+		TouchSample anchor = FindWindowAnchor(now, windowSec);
 		TouchSample latest = _samples[_samples.Count - 1];
 		double elapsed = latest.TimeSec - anchor.TimeSec;
-		if (elapsed < 0.015)
+		if (elapsed < minElapsedSec)
 		{
 			return false;
 		}
 
 		delta = latest.Pos - anchor.Pos;
-		if (delta.Y >= -MinSwipeUpPx || delta.Length() < MinSwipeDistPx)
+		if (delta.Y >= -minUpPx || delta.Length() < minDistPx)
 		{
 			return false;
 		}
 
 		speed = delta.Length() / (float)elapsed;
-		return speed >= FastSwipeSpeedPx;
+		return true;
 	}
 
 	private void RegisterSwipe(Vector2 delta, float speed, bool isLob, double now)
 	{
-		float aimX = Mathf.Clamp(delta.X / Mathf.Max(-delta.Y, 25f), -1.15f, 1.15f);
-		float power = isLob ? 0.45f : Mathf.Clamp((speed - FastSwipeSpeedPx) / 1400f, 0.35f, 1.0f);
+		float aimX = Mathf.Clamp(delta.X / Mathf.Max(-delta.Y, 18f), -1.15f, 1.15f);
+		float power = isLob ? 0.45f : Mathf.Clamp((speed - FastSwipeSpeedPx) / 1100f, 0.35f, 1.0f);
 		_bufferedSwipe = new SwipeIntent(aimX, power, isLob, now);
 		_hasBufferedSwipe = true;
 	}
@@ -187,6 +201,13 @@ public partial class TouchInputController : Node
 	public bool HasBufferedSwipe(double nowSec)
 	{
 		return _hasBufferedSwipe && (nowSec - _bufferedSwipe.Timestamp) <= BufferWindowSec;
+	}
+
+	public bool HasBufferedSwipeAfter(double nowSec, double minTimestampSec)
+	{
+		return _hasBufferedSwipe
+			&& (nowSec - _bufferedSwipe.Timestamp) <= BufferWindowSec
+			&& _bufferedSwipe.Timestamp >= minTimestampSec;
 	}
 
 	public SwipeIntent ConsumeBufferedSwipe()
