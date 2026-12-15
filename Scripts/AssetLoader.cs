@@ -15,22 +15,19 @@ public static class AssetLoader
 		}
 
 		Texture2D? loaded = null;
-		if (ResourceLoader.Exists(resPath))
+		string globalPath = ProjectSettings.GlobalizePath(resPath);
+		if (!string.IsNullOrEmpty(globalPath) && System.IO.File.Exists(globalPath))
 		{
-			loaded = GD.Load<Texture2D>(resPath);
+			Image img = new Image();
+			if (img.Load(globalPath) == Error.Ok)
+			{
+				loaded = ImageTexture.CreateFromImage(img);
+			}
 		}
 
-		if (loaded == null)
+		if (loaded == null && ResourceLoader.Exists(resPath))
 		{
-			string globalPath = ProjectSettings.GlobalizePath(resPath);
-			if (FileAccess.FileExists(resPath) || System.IO.File.Exists(globalPath))
-			{
-				Image img = new Image();
-				if (img.Load(globalPath) == Error.Ok)
-				{
-					loaded = ImageTexture.CreateFromImage(img);
-				}
-			}
+			loaded = GD.Load<Texture2D>(resPath);
 		}
 
 		Cache[resPath] = loaded;

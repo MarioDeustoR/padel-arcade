@@ -445,12 +445,12 @@ public partial class GameUiOverlay : Control
 		ArcadeGuiDraw.DrawLogoBanner(this, 206f, _animTime);
 
 		Rect2 pill = new Rect2(190f, 336f, 340f, 40f);
-		ArcadeGuiDraw.DrawTexturedDarkPanel(this, pill, false);
-		DrawString(font, new Vector2(pill.Position.X, pill.Position.Y + 26f), "GIRA MUNDIAL · 100% OFFLINE", HorizontalAlignment.Center, pill.Size.X, 14, ArcadeGuiDraw.AmberSubText);
+		ArcadeGuiDraw.DrawCasualPill(this, pill, new Color("19253A", 0.94f), ArcadeGuiDraw.GoldPrimary, 16f, 2f);
+		DrawString(font, new Vector2(pill.Position.X, pill.Position.Y + 26f), "GIRA MUNDIAL · 100% OFFLINE", HorizontalAlignment.Center, pill.Size.X, 14, ArcadeGuiDraw.GoldBright);
 
 		DrawArcadeModeCard(_campaignCardRect, 1, "CAMPAÑA", "Supera 20 países en el mapa mundial", true, null);
-		DrawArcadeModeCard(_twoPlayersCardRect, 2, "2 JUGADORES", "1 contra 1 en este mismo móvil", false, "FASE 2");
-		DrawArcadeModeCard(_ballMachineCardRect, 3, "MÁQUINA DE BOLAS", "Practica golpes, dianas y récords", false, "FASE 4");
+		DrawArcadeModeCard(_twoPlayersCardRect, 2, "2 JUGADORES", "1 contra 1 en este mismo móvil", false, "PRÓX.");
+		DrawArcadeModeCard(_ballMachineCardRect, 3, "MÁQUINA DE BOLAS", "Practica golpes, dianas y récords", false, "PRÓX.");
 
 		bool guidePressed = _pressedTargetId == 4;
 		float guideOff = guidePressed ? 4f : 0f;
@@ -480,14 +480,22 @@ public partial class GameUiOverlay : Control
 
 		if (string.IsNullOrEmpty(phaseBadge))
 		{
-			Vector2 arrowCenter = new Vector2(rect.Position.X + rect.Size.X - 38f, rect.Position.Y + rect.Size.Y * 0.5f + yOff);
-			DrawLine(arrowCenter + new Vector2(-6f, -10f), arrowCenter + new Vector2(5f, 0f), ArcadeGuiDraw.GoldBright, 3.5f, true);
-			DrawLine(arrowCenter + new Vector2(5f, 0f), arrowCenter + new Vector2(-6f, 10f), ArcadeGuiDraw.GoldBright, 3.5f, true);
+			Vector2 playCenter = new Vector2(rect.Position.X + rect.Size.X - 48f, rect.Position.Y + rect.Size.Y * 0.5f + yOff);
+			DrawCircle(playCenter + new Vector2(0f, 3f), 22f, ArcadeGuiDraw.GoldTextShadow, true, -1f, true);
+			DrawCircle(playCenter, 22f, ArcadeGuiDraw.GoldPrimary, true, -1f, true);
+			DrawCircle(playCenter, 22f, ArcadeGuiDraw.CreamText, false, 2f, true);
+			Vector2[] tri =
+			{
+				playCenter + new Vector2(-6f, -9f),
+				playCenter + new Vector2(10f, 0f),
+				playCenter + new Vector2(-6f, 9f)
+			};
+			DrawColoredPolygon(tri, ArcadeGuiDraw.BronzeShadow);
 		}
 		else
 		{
-			Rect2 badge = new Rect2(rect.Position.X + rect.Size.X - 102f, rect.Position.Y + 38f + yOff, 78f, 32f);
-			ArcadeGuiDraw.DrawTexturedDarkPanel(this, badge, false);
+			Rect2 badge = new Rect2(rect.Position.X + rect.Size.X - 102f, rect.Position.Y + 38f + yOff, 76f, 32f);
+			ArcadeGuiDraw.DrawCasualPill(this, badge, new Color("0F172A", 0.85f), new Color("47628C"), 12f, 1.5f);
 			DrawString(font, new Vector2(badge.Position.X, badge.Position.Y + 21f), phaseBadge, HorizontalAlignment.Center, badge.Size.X, 12, ArcadeGuiDraw.AmberSubText);
 		}
 	}
@@ -508,7 +516,7 @@ public partial class GameUiOverlay : Control
 		bool pressed = _pressedTargetId == 5;
 		float yOff = pressed ? 4f : 0f;
 		ArcadeGuiDraw.DrawTexturedGoldButton(this, _guideCloseBtnRect, pressed);
-		DrawString(font, new Vector2(_guideCloseBtnRect.Position.X, _guideCloseBtnRect.Position.Y + 48f + yOff + 2f), "ENTENDIDO", HorizontalAlignment.Center, _guideCloseBtnRect.Size.X, 24, ArcadeGuiDraw.BronzeShadow);
+		DrawString(font, new Vector2(_guideCloseBtnRect.Position.X, _guideCloseBtnRect.Position.Y + 48f + yOff + 2f), "ENTENDIDO", HorizontalAlignment.Center, _guideCloseBtnRect.Size.X, 24, ArcadeGuiDraw.GoldTextShadow);
 		DrawString(font, new Vector2(_guideCloseBtnRect.Position.X, _guideCloseBtnRect.Position.Y + 48f + yOff), "ENTENDIDO", HorizontalAlignment.Center, _guideCloseBtnRect.Size.X, 24, ArcadeGuiDraw.CreamText);
 	}
 
@@ -624,7 +632,7 @@ public partial class GameUiOverlay : Control
 		{
 			ArcadeGuiDraw.DrawTexturedGoldButton(this, _playLevelBtnRect, playPressed);
 			string playLabel = $"¡JUGAR NIVEL {_selectedLevel}!";
-			DrawString(font, new Vector2(_playLevelBtnRect.Position.X, _playLevelBtnRect.Position.Y + 53f + pOff + 3f), playLabel, HorizontalAlignment.Center, _playLevelBtnRect.Size.X, 26, ArcadeGuiDraw.BronzeShadow);
+			DrawString(font, new Vector2(_playLevelBtnRect.Position.X, _playLevelBtnRect.Position.Y + 53f + pOff + 3f), playLabel, HorizontalAlignment.Center, _playLevelBtnRect.Size.X, 26, ArcadeGuiDraw.GoldTextShadow);
 			DrawString(font, new Vector2(_playLevelBtnRect.Position.X, _playLevelBtnRect.Position.Y + 53f + pOff), playLabel, HorizontalAlignment.Center, _playLevelBtnRect.Size.X, 26, ArcadeGuiDraw.CreamText);
 		}
 		else
@@ -688,13 +696,13 @@ public partial class GameUiOverlay : Control
 		DrawString(font, new Vector2(levelBadge.Position.X, levelBadge.Position.Y + 20f), "NIVEL", HorizontalAlignment.Center, levelBadge.Size.X, 10, ArcadeGuiDraw.AmberSubText);
 		DrawString(font, new Vector2(levelBadge.Position.X, levelBadge.Position.Y + 41f), $"{_activeMatchLevel}", HorizontalAlignment.Center, levelBadge.Size.X, 17, ArcadeGuiDraw.GoldBright);
 
-		Rect2 gamesBox = new Rect2(452f, 16f, 70f, 62f);
-		DrawRect(gamesBox, new Color("F59E0B", 0.16f));
+		Rect2 gamesBox = new Rect2(452f, 18f, 70f, 58f);
+		DrawRect(gamesBox, new Color("0F172A", 0.42f));
 
-		Rect2 ptsPanel = new Rect2(528f, 16f, 82f, 62f);
-		ArcadeGuiDraw.DrawTexturedGoldButton(this, ptsPanel, false);
+		Rect2 ptsPanel = new Rect2(528f, 18f, 80f, 58f);
+		ArcadeGuiDraw.DrawCasualPill(this, ptsPanel, ArcadeGuiDraw.GoldPrimary, ArcadeGuiDraw.GoldBright, 12f, 2f);
 
-		DrawLine(new Vector2(118f, 47f), new Vector2(602f, 47f), new Color("9A3412", 0.65f), 1.4f);
+		DrawLine(new Vector2(118f, 47f), new Vector2(602f, 47f), new Color("47628C", 0.65f), 1.4f);
 
 		DrawScoreboardRow(17f, _opponentCountry, _scorer.CurrentServer == CourtSide.Top, _scorer.OpponentGamesWon, _scorer.GetPointLabel(CourtSide.Top), false);
 		DrawScoreboardRow(49f, _playerCountry, _scorer.CurrentServer == CourtSide.Bottom, _scorer.PlayerGamesWon, _scorer.GetPointLabel(CourtSide.Bottom), true);
@@ -748,12 +756,12 @@ public partial class GameUiOverlay : Control
 			}
 			else
 			{
-				DrawCircle(dotCenter, 5f, new Color("F59E0B", 0.35f), false, 1.4f, true);
+				DrawCircle(dotCenter, 5f, new Color("94A3B8", 0.45f), false, 1.4f, true);
 			}
 		}
 
 		DrawString(font, new Vector2(452f, rowY + 22f), gamesWon.ToString(), HorizontalAlignment.Center, 70f, 19, ArcadeGuiDraw.CreamText);
-		DrawString(font, new Vector2(528f, rowY + 22f), pointsLabel, HorizontalAlignment.Center, 82f, 19, ArcadeGuiDraw.CreamText);
+		DrawString(font, new Vector2(528f, rowY + 22f), pointsLabel, HorizontalAlignment.Center, 80f, 19, ArcadeGuiDraw.BronzeShadow);
 	}
 
 	private void DrawMatchOver()
@@ -788,7 +796,7 @@ public partial class GameUiOverlay : Control
 		bool p1 = _pressedTargetId == 7;
 		float o1 = p1 ? 4f : 0f;
 		ArcadeGuiDraw.DrawTexturedGoldButton(this, _matchOverPrimaryBtnRect, p1);
-		DrawString(font, new Vector2(_matchOverPrimaryBtnRect.Position.X, _matchOverPrimaryBtnRect.Position.Y + 49f + o1 + 2f), primaryText, HorizontalAlignment.Center, _matchOverPrimaryBtnRect.Size.X, 22, ArcadeGuiDraw.BronzeShadow);
+		DrawString(font, new Vector2(_matchOverPrimaryBtnRect.Position.X, _matchOverPrimaryBtnRect.Position.Y + 49f + o1 + 2f), primaryText, HorizontalAlignment.Center, _matchOverPrimaryBtnRect.Size.X, 22, ArcadeGuiDraw.GoldTextShadow);
 		DrawString(font, new Vector2(_matchOverPrimaryBtnRect.Position.X, _matchOverPrimaryBtnRect.Position.Y + 49f + o1), primaryText, HorizontalAlignment.Center, _matchOverPrimaryBtnRect.Size.X, 22, ArcadeGuiDraw.CreamText);
 
 		string secondaryText = (playerWon && _activeMatchLevel >= GameThemes.AllCountries.Count) ? "REPETIR NIVEL 20" : "VOLVER AL MAPA";

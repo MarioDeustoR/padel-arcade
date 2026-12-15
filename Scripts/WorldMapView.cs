@@ -152,7 +152,6 @@ public sealed class WorldMapView
 
 		canvas.DrawRect(InnerRect, new Color("FDE047", 0.55f), false, 2.0f);
 
-		DrawRouteSegments(canvas);
 		DrawCountryPins(canvas, progress, selectedLevel, time);
 	}
 
@@ -163,35 +162,6 @@ public sealed class WorldMapView
 		float sx = InnerRect.Position.X + ((u - minU) / ViewSpanU) * InnerRect.Size.X;
 		float sy = InnerRect.Position.Y + ((v - minV) / ViewSpanV) * InnerRect.Size.Y;
 		return new Vector2(sx, sy);
-	}
-
-	private void DrawRouteSegments(CanvasItem canvas)
-	{
-		Color routeColor = new Color("FDE047", 0.52f);
-		Rect2 clipBounds = InnerRect.Grow(-6f);
-
-		for (int i = 0; i < GameThemes.AllCountries.Count - 1; i++)
-		{
-			CountryTheme a = GameThemes.AllCountries[i];
-			CountryTheme b = GameThemes.AllCountries[i + 1];
-			Vector2 sa = MapToScreen(a.MapU, a.MapV);
-			Vector2 sb = MapToScreen(b.MapU, b.MapV);
-
-			for (int s = 0; s < 10; s++)
-			{
-				if (s % 2 == 1)
-				{
-					continue;
-				}
-
-				Vector2 p0 = sa.Lerp(sb, s / 10f);
-				Vector2 p1 = sa.Lerp(sb, (s + 0.65f) / 10f);
-				if (clipBounds.HasPoint(p0) && clipBounds.HasPoint(p1))
-				{
-					canvas.DrawLine(p0, p1, routeColor, 2.0f, true);
-				}
-			}
-		}
 	}
 
 	private void DrawCountryPins(CanvasItem canvas, CampaignProgress progress, int selectedLevel, float time)
@@ -209,7 +179,7 @@ public sealed class WorldMapView
 			}
 
 			bool isSelected = c.DifficultyTier == selectedLevel;
-			float stem = isSelected ? 28f : 22f;
+			float stem = isSelected ? 20f : 14f;
 			float medalRadius = isSelected ? 22f : 17f;
 
 			_visiblePins.Add(new VisiblePin
@@ -257,7 +227,8 @@ public sealed class WorldMapView
 			}
 
 			int fontSize = pin.IsSelected ? 16 : 13;
-			Color numColor = isUnlocked ? ArcadeGuiDraw.CreamText : new Color("FDBA74");
+			Color numColor = isUnlocked ? ArcadeGuiDraw.CreamText : new Color("E2E8F0");
+			canvas.DrawString(font, new Vector2(pin.MedalScreen.X - 24f, pin.MedalScreen.Y + fontSize * 0.36f + 1.5f), pin.Level.ToString(), HorizontalAlignment.Center, 48f, fontSize, ArcadeGuiDraw.BronzeShadow);
 			canvas.DrawString(font, new Vector2(pin.MedalScreen.X - 24f, pin.MedalScreen.Y + fontSize * 0.36f), pin.Level.ToString(), HorizontalAlignment.Center, 48f, fontSize, numColor);
 
 			if (isCompleted)
@@ -269,10 +240,10 @@ public sealed class WorldMapView
 
 			if (pin.IsSelected)
 			{
-				Rect2 tagRect = new Rect2(pin.MedalScreen.X - 42f, pin.GroundScreen.Y + 6f, 84f, 24f);
-				ArcadeGuiDraw.DrawTexturedDarkPanel(canvas, tagRect, false);
-				GameThemes.DrawMiniFlag(canvas, new Rect2(tagRect.Position.X + 7f, tagRect.Position.Y + 5f, 22f, 14f), c);
-				canvas.DrawString(font, new Vector2(tagRect.Position.X + 33f, tagRect.Position.Y + 17f), c.ShortCode, HorizontalAlignment.Left, 46f, 12, ArcadeGuiDraw.GoldBright);
+				Rect2 tagRect = new Rect2(pin.MedalScreen.X - 44f, pin.GroundScreen.Y + 6f, 88f, 26f);
+				ArcadeGuiDraw.DrawCasualPill(canvas, tagRect, new Color("19253A", 0.95f), ArcadeGuiDraw.GoldBright, 10f, 1.8f);
+				GameThemes.DrawMiniFlag(canvas, new Rect2(tagRect.Position.X + 8f, tagRect.Position.Y + 6f, 22f, 14f), c);
+				canvas.DrawString(font, new Vector2(tagRect.Position.X + 35f, tagRect.Position.Y + 18f), c.ShortCode, HorizontalAlignment.Left, 46f, 12, ArcadeGuiDraw.GoldBright);
 			}
 		}
 	}

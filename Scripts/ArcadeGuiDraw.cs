@@ -6,13 +6,14 @@ public static class ArcadeGuiDraw
 {
 	public static readonly Color GoldBright = new Color("FDE047");
 	public static readonly Color GoldPrimary = new Color("FACC15");
-	public static readonly Color OrangeBright = new Color("F97316");
+	public static readonly Color OrangeBright = new Color("FB923C");
 	public static readonly Color OrangeDeep = new Color("EA580C");
-	public static readonly Color BronzeShadow = new Color("431407");
-	public static readonly Color BronzeDarkTop = new Color("3B1607");
-	public static readonly Color BronzeDarkBottom = new Color("1D0A03");
-	public static readonly Color CreamText = new Color("FFFBEB");
-	public static readonly Color AmberSubText = new Color("FCD34D");
+	public static readonly Color BronzeShadow = new Color("0F172A");
+	public static readonly Color GoldTextShadow = new Color("9A3412");
+	public static readonly Color BronzeDarkTop = new Color("24344F");
+	public static readonly Color BronzeDarkBottom = new Color("19253A");
+	public static readonly Color CreamText = new Color("FFFFFF");
+	public static readonly Color AmberSubText = new Color("CBD5E1");
 
 	private static StyleBoxTexture? _darkPanelBox;
 	private static StyleBoxTexture? _darkPanelPressedBox;
@@ -26,7 +27,7 @@ public static class ArcadeGuiDraw
 		Texture2D? bgTex = AssetLoader.LoadTexture("res://Assets/UI/menu_bg.jpg");
 		if (bgTex != null)
 		{
-			Color tint = darkenedForOverlay ? new Color(0.58f, 0.48f, 0.42f, 1f) : Colors.White;
+			Color tint = darkenedForOverlay ? new Color(0.58f, 0.56f, 0.62f, 1f) : Colors.White;
 			canvas.DrawTextureRect(bgTex, new Rect2(-40f, -40f, CourtConfig.ViewportWidth + 80f, CourtConfig.ViewportHeight + 80f), false, tint);
 		}
 		else
@@ -45,10 +46,39 @@ public static class ArcadeGuiDraw
 		}
 	}
 
+	public static void DrawCasualPill(CanvasItem canvas, Rect2 rect, Color bgColor, Color borderColor, float cornerRadius = 12f, float borderWidth = 2f)
+	{
+		int r = Mathf.RoundToInt(cornerRadius);
+		int bw = Mathf.RoundToInt(borderWidth);
+		StyleBoxFlat pill = new StyleBoxFlat
+		{
+			BgColor = bgColor,
+			BorderColor = borderColor,
+			CornerRadiusTopLeft = r,
+			CornerRadiusTopRight = r,
+			CornerRadiusBottomLeft = r,
+			CornerRadiusBottomRight = r,
+			BorderWidthLeft = bw,
+			BorderWidthTop = bw,
+			BorderWidthRight = bw,
+			BorderWidthBottom = bw
+		};
+		canvas.DrawStyleBox(pill, rect);
+	}
+
 	public static void DrawTexturedDarkPanel(CanvasItem canvas, Rect2 rect, bool isPressed, Color? customModulate = null)
 	{
 		float pressOffset = isPressed ? 4f : 0f;
 		Rect2 drawRect = new Rect2(rect.Position + new Vector2(0f, pressOffset), rect.Size);
+
+		if (rect.Size.X < 54f || rect.Size.Y < 48f)
+		{
+			Color bg = customModulate.HasValue
+				? new Color(BronzeDarkBottom.R, BronzeDarkBottom.G, BronzeDarkBottom.B, customModulate.Value.A)
+				: BronzeDarkBottom;
+			DrawCasualPill(canvas, drawRect, bg, new Color("47628C"), 12f, 1.8f);
+			return;
+		}
 
 		if (customModulate.HasValue && customModulate.Value.A < 0.85f)
 		{
@@ -59,27 +89,19 @@ public static class ArcadeGuiDraw
 			}
 			else
 			{
-				canvas.DrawRect(drawRect, new Color(BronzeDarkBottom.R, BronzeDarkBottom.G, BronzeDarkBottom.B, customModulate.Value.A));
+				DrawCasualPill(canvas, drawRect, new Color(BronzeDarkBottom.R, BronzeDarkBottom.G, BronzeDarkBottom.B, customModulate.Value.A), new Color("47628C"), 16f, 2f);
 			}
 			return;
 		}
 
 		StyleBoxTexture? box = GetDarkPanelBox(isPressed, customModulate);
-		if (box != null && rect.Size.X >= 48f && rect.Size.Y >= 42f)
+		if (box != null)
 		{
 			canvas.DrawStyleBox(box, drawRect);
 			return;
 		}
 
-		Texture2D? raw = AssetLoader.LoadTexture("res://Assets/UI/panel_dark.png");
-		if (raw != null)
-		{
-			canvas.DrawTextureRect(raw, drawRect, false, customModulate ?? Colors.White);
-		}
-		else
-		{
-			canvas.DrawRect(drawRect, BronzeDarkBottom);
-		}
+		DrawCasualPill(canvas, drawRect, BronzeDarkBottom, new Color("47628C"), 18f, 2f);
 	}
 
 	public static void DrawTexturedGoldButton(CanvasItem canvas, Rect2 rect, bool isPressed)
@@ -87,22 +109,20 @@ public static class ArcadeGuiDraw
 		float pressOffset = isPressed ? 4f : 0f;
 		Rect2 drawRect = new Rect2(rect.Position + new Vector2(0f, pressOffset), rect.Size);
 
+		if (rect.Size.X < 54f || rect.Size.Y < 48f)
+		{
+			DrawCasualPill(canvas, drawRect, GoldPrimary, GoldBright, 12f, 2f);
+			return;
+		}
+
 		StyleBoxTexture? box = GetGoldButtonBox(isPressed);
-		if (box != null && rect.Size.X >= 48f && rect.Size.Y >= 40f)
+		if (box != null)
 		{
 			canvas.DrawStyleBox(box, drawRect);
 			return;
 		}
 
-		Texture2D? raw = AssetLoader.LoadTexture("res://Assets/UI/btn_gold.png");
-		if (raw != null)
-		{
-			canvas.DrawTextureRect(raw, drawRect, false, isPressed ? new Color(1.1f, 1.05f, 0.95f, 1f) : Colors.White);
-		}
-		else
-		{
-			canvas.DrawRect(drawRect, OrangeBright);
-		}
+		DrawCasualPill(canvas, drawRect, OrangeBright, GoldBright, 18f, 2.5f);
 	}
 
 	public static void DrawLogoBanner(CanvasItem canvas, float centerY, float time)
@@ -129,7 +149,7 @@ public static class ArcadeGuiDraw
 
 		float bob = Mathf.Sin(time * 4.2f) * 4f;
 		Vector2 ballPos = new Vector2(562f, centerY - 38f + bob);
-		canvas.DrawLine(ballPos + new Vector2(-34f, 10f), ballPos, new Color("F97316", 0.72f), 7f, true);
+		canvas.DrawLine(ballPos + new Vector2(-34f, 10f), ballPos, new Color("F97316", 0.78f), 7f, true);
 		canvas.DrawCircle(ballPos, 14f, BronzeShadow, true, -1f, true);
 		canvas.DrawCircle(ballPos, 11.5f, GoldBright, true, -1f, true);
 		canvas.DrawCircle(ballPos + new Vector2(-3f, -3f), 4f, CreamText, true, -1f, true);
@@ -149,14 +169,14 @@ public static class ArcadeGuiDraw
 			{
 				if (_darkPanelGhostBox == null)
 				{
-					_darkPanelGhostBox = CreateNineSlice(tex, 20f, new Color(1f, 0.96f, 0.88f, 0.88f));
+					_darkPanelGhostBox = CreateNineSlice(tex, 28f, 28f, 34f, new Color(1f, 0.98f, 0.96f, 0.90f));
 				}
 				return _darkPanelGhostBox;
 			}
 
 			if (_darkPanelMutedBox == null)
 			{
-				_darkPanelMutedBox = CreateNineSlice(tex, 20f, new Color(0.86f, 0.80f, 0.78f, 0.95f));
+				_darkPanelMutedBox = CreateNineSlice(tex, 28f, 28f, 34f, new Color(0.84f, 0.85f, 0.89f, 0.96f));
 			}
 			return _darkPanelMutedBox;
 		}
@@ -165,14 +185,14 @@ public static class ArcadeGuiDraw
 		{
 			if (_darkPanelPressedBox == null)
 			{
-				_darkPanelPressedBox = CreateNineSlice(tex, 20f, new Color(1.12f, 1.06f, 0.96f, 1f));
+				_darkPanelPressedBox = CreateNineSlice(tex, 28f, 28f, 34f, new Color(1.12f, 1.12f, 1.15f, 1f));
 			}
 			return _darkPanelPressedBox;
 		}
 
 		if (_darkPanelBox == null)
 		{
-			_darkPanelBox = CreateNineSlice(tex, 20f, Colors.White);
+			_darkPanelBox = CreateNineSlice(tex, 28f, 28f, 34f, Colors.White);
 		}
 		return _darkPanelBox;
 	}
@@ -189,27 +209,27 @@ public static class ArcadeGuiDraw
 		{
 			if (_goldBtnPressedBox == null)
 			{
-				_goldBtnPressedBox = CreateNineSlice(tex, 18f, new Color(1.10f, 1.04f, 0.92f, 1f));
+				_goldBtnPressedBox = CreateNineSlice(tex, 28f, 28f, 36f, new Color(1.08f, 1.04f, 0.94f, 1f));
 			}
 			return _goldBtnPressedBox;
 		}
 
 		if (_goldBtnBox == null)
 		{
-			_goldBtnBox = CreateNineSlice(tex, 18f, Colors.White);
+			_goldBtnBox = CreateNineSlice(tex, 28f, 28f, 36f, Colors.White);
 		}
 		return _goldBtnBox;
 	}
 
-	private static StyleBoxTexture CreateNineSlice(Texture2D tex, float margin, Color modulate)
+	private static StyleBoxTexture CreateNineSlice(Texture2D tex, float sideMargin, float topMargin, float bottomMargin, Color modulate)
 	{
 		return new StyleBoxTexture
 		{
 			Texture = tex,
-			TextureMarginLeft = margin,
-			TextureMarginTop = margin,
-			TextureMarginRight = margin,
-			TextureMarginBottom = margin,
+			TextureMarginLeft = sideMargin,
+			TextureMarginTop = topMargin,
+			TextureMarginRight = sideMargin,
+			TextureMarginBottom = bottomMargin,
 			ModulateColor = modulate
 		};
 	}
