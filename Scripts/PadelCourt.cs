@@ -33,7 +33,10 @@ public partial class PadelCourt : Node2D
 	private readonly List<WallFlash> _flashes = new List<WallFlash>();
 	private CourtTurfPalette _turf = GameThemes.AllTurfs[0];
 	private CountryTheme _topCountry = GameThemes.AllCountries[0];
-	private CountryTheme _bottomCountry = GameThemes.AllCountries[6];
+	private CountryTheme _bottomCountry = GameThemes.AllCountries[19];
+	private bool _highlightServeBox;
+	private CourtSide _serveBoxTargetSide = CourtSide.Top;
+	private float _serveBoxSignX = -1f;
 
 	public override void _Ready()
 	{
@@ -45,6 +48,19 @@ public partial class PadelCourt : Node2D
 		_turf = turf;
 		_topCountry = topCountry;
 		_bottomCountry = bottomCountry;
+		QueueRedraw();
+	}
+
+	public void SetHighlightedServiceBox(bool active, CourtSide targetSide, float boxSignX)
+	{
+		if (_highlightServeBox == active && _serveBoxTargetSide == targetSide && Mathf.IsEqualApprox(_serveBoxSignX, boxSignX))
+		{
+			return;
+		}
+
+		_highlightServeBox = active;
+		_serveBoxTargetSide = targetSide;
+		_serveBoxSignX = boxSignX;
 		QueueRedraw();
 	}
 
@@ -124,40 +140,96 @@ public partial class PadelCourt : Node2D
 		DrawRect(new Rect2(topLeft - new Vector2(8f, 8f), courtSize + new Vector2(16f, 16f)), _turf.OuterBorderColor);
 		DrawRect(new Rect2(topLeft, courtSize), _turf.TurfColor);
 
+		DrawHighlightedServiceBox();
 		DrawCourtLines();
 		DrawWalls();
 		DrawWallFlashes();
 		DrawNet();
 	}
 
+	private void DrawHighlightedServiceBox()
+	{
+		if (!_highlightServeBox)
+		{
+			return;
+		}
+
+		float x0 = _serveBoxSignX < 0f ? -CourtConfig.HalfWidth : 0f;
+		float x1 = _serveBoxSignX < 0f ? 0f : CourtConfig.HalfWidth;
+		float y0 = _serveBoxTargetSide == CourtSide.Top ? -CourtConfig.ServiceLineY : 0f;
+		float y1 = _serveBoxTargetSide == CourtSide.Top ? 0f : CourtConfig.ServiceLineY;
+
+		Vector2 tl = CourtConfig.MetersToScreen(new Vector2(x0, y0));
+		Vector2 br = CourtConfig.MetersToScreen(new Vector2(x1, y1));
+		Rect2 boxRect = new Rect2(tl, br - tl);
+
+		DrawRect(boxRect, new Color("FDE047", 0.14f));
+		DrawRect(boxRect, new Color("FDE047", 0.55f), false, 2.5f);
+	}
+
 	private void DrawCountryHalfExterior(CountryTheme country, bool isTopHalf)
 	{
 		float halfSign = isTopHalf ? -1f : 1f;
 
-		Vector2 padCornerA = CourtConfig.MetersToScreen(new Vector2(-7.2f, 0f));
-		Vector2 padCornerB = CourtConfig.MetersToScreen(new Vector2(7.2f, halfSign * 11.4f));
+		Vector2 padCornerA = CourtConfig.MetersToScreen(new Vector2(-7.5f, 0f));
+		Vector2 padCornerB = CourtConfig.MetersToScreen(new Vector2(7.5f, halfSign * 11.4f));
 		Vector2 padMin = new Vector2(Mathf.Min(padCornerA.X, padCornerB.X), Mathf.Min(padCornerA.Y, padCornerB.Y));
 		Vector2 padMax = new Vector2(Mathf.Max(padCornerA.X, padCornerB.X), Mathf.Max(padCornerA.Y, padCornerB.Y));
 		Color ambientTint = new Color(country.ExteriorAccent.R, country.ExteriorAccent.G, country.ExteriorAccent.B, 0.08f);
 		DrawRect(new Rect2(padMin, padMax - padMin), ambientTint);
 
-		Vector2 benchScreen = CourtConfig.MetersToScreen(new Vector2(-5.78f, halfSign * 2.8f));
-		DrawRect(new Rect2(benchScreen - new Vector2(10f, 32f), new Vector2(20f, 64f)), new Color("0F172A", 0.9f));
+		float yMin = isTopHalf ? -10.15f : 0.12f;
+		float yMax = isTopHalf ? -0.12f : 10.15f;
+		Texture2D? decorTex = AssetLoader.LoadTexture($"res://Assets/Decor/{country.DecorTextureName}");
+
+		if (decorTex != null)
+		{
+			DrawSideDecorStrip(decorTex, -7.50f, -5.24f, yMin, yMax, false, country.ExteriorAccent);
+			DrawSideDecorStrip(decorTex, 5.24f, 7.50f, yMin, yMax, true, country.ExteriorAccent);
+		}
+		else
+		{
+			DrawExteriorMotif(CourtConfig.MetersToScreen(new Vector2(-6.18f, halfSign * 8.1f)), country);
+			DrawExteriorMotif(CourtConfig.MetersToScreen(new Vector2(6.18f, halfSign * 8.1f)), country);
+		}
+
+		Vector2 benchScreen = CourtConfig.MetersToScreen(new Vector2(-5.58f, halfSign * 2.8f));
+		DrawRect(new Rect2(benchScreen - new Vector2(10f, 32f), new Vector2(20f, 64f)), new Color("0F172A", 0.92f));
 		DrawRect(new Rect2(benchScreen - new Vector2(6f, 28f), new Vector2(12f, 56f)), country.CharacterStyle.JerseyPrimary);
 		DrawRect(new Rect2(benchScreen - new Vector2(6f, 4f), new Vector2(12f, 8f)), country.CharacterStyle.JerseyTrim);
 
 		Vector2 badgeCenter = CourtConfig.MetersToScreen(new Vector2(isTopHalf ? 3.55f : -3.55f, halfSign * 10.62f));
 		Rect2 badgeRect = new Rect2(badgeCenter - new Vector2(48f, 14f), new Vector2(96f, 28f));
-		DrawRect(badgeRect, new Color("0F172A", 0.85f));
-		DrawRect(badgeRect, new Color(country.ExteriorAccent.R, country.ExteriorAccent.G, country.ExteriorAccent.B, 0.55f), false, 1.5f);
+		DrawRect(badgeRect, new Color("0F172A", 0.90f));
+		DrawRect(badgeRect, new Color(country.ExteriorAccent.R, country.ExteriorAccent.G, country.ExteriorAccent.B, 0.65f), false, 1.5f);
 		GameThemes.DrawMiniFlag(this, new Rect2(badgeRect.Position + new Vector2(7f, 6f), new Vector2(24f, 16f)), country);
 		DrawString(ThemeDB.FallbackFont, badgeRect.Position + new Vector2(36f, 19f), country.ShortCode, HorizontalAlignment.Left, 54f, 14, new Color("E2E8F0"));
-
-		DrawExteriorMotif(CourtConfig.MetersToScreen(new Vector2(-6.18f, halfSign * 8.1f)), country, halfSign);
-		DrawExteriorMotif(CourtConfig.MetersToScreen(new Vector2(6.18f, halfSign * 8.1f)), country, halfSign);
 	}
 
-	private void DrawExteriorMotif(Vector2 pos, CountryTheme country, float halfSign)
+	private void DrawSideDecorStrip(Texture2D tex, float xMinM, float xMaxM, float yMinM, float yMaxM, bool mirrorX, Color accent)
+	{
+		Vector2 tl = CourtConfig.MetersToScreen(new Vector2(xMinM, yMinM));
+		Vector2 br = CourtConfig.MetersToScreen(new Vector2(xMaxM, yMaxM));
+		Rect2 stripRect = new Rect2(tl, br - tl);
+		Color tint = new Color(0.92f, 0.92f, 0.95f, 0.88f);
+
+		if (mirrorX)
+		{
+			Vector2 center = stripRect.Position + stripRect.Size * 0.5f;
+			DrawSetTransform(center, 0f, new Vector2(-1f, 1f));
+			DrawTextureRect(tex, new Rect2(-stripRect.Size * 0.5f, stripRect.Size), false, tint);
+			DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+		}
+		else
+		{
+			DrawTextureRect(tex, stripRect, false, tint);
+		}
+
+		DrawRect(stripRect, new Color(accent.R, accent.G, accent.B, 0.35f), false, 2.0f);
+		DrawRect(stripRect, new Color("0F172A", 0.75f), false, 1.0f);
+	}
+
+	private void DrawExteriorMotif(Vector2 pos, CountryTheme country)
 	{
 		switch (country.Motif)
 		{

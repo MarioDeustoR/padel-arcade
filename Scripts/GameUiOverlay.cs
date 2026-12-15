@@ -31,23 +31,23 @@ public partial class GameUiOverlay : Control
 	private readonly Rect2 _nextLevelBtnRect = new Rect2(620f, 766f, 64f, 118f);
 	private readonly Rect2 _playLevelBtnRect = new Rect2(64f, 938f, 592f, 84f);
 
-	private readonly Rect2 _matchOverCardRect = new Rect2(56f, 310f, 608f, 600f);
-	private readonly Rect2 _matchOverPrimaryBtnRect = new Rect2(96f, 620f, 528f, 78f);
-	private readonly Rect2 _matchOverSecondaryBtnRect = new Rect2(96f, 718f, 528f, 66f);
-	private readonly Rect2 _matchOverMenuBtnRect = new Rect2(96f, 804f, 528f, 60f);
+	private readonly Rect2 _matchOverCardRect = new Rect2(56f, 290f, 608f, 630f);
+	private readonly Rect2 _matchOverPrimaryBtnRect = new Rect2(96f, 628f, 528f, 78f);
+	private readonly Rect2 _matchOverSecondaryBtnRect = new Rect2(96f, 726f, 528f, 66f);
+	private readonly Rect2 _matchOverMenuBtnRect = new Rect2(96f, 812f, 528f, 60f);
 
 	private readonly WorldGlobeRenderer _globe = new WorldGlobeRenderer();
 	private CampaignProgress _progress = new CampaignProgress();
+	private PadelMatchScorer _scorer = new PadelMatchScorer();
 
 	private UiScreen _screen = UiScreen.MainMenu;
+	private UiScreen _countryPickerReturnScreen = UiScreen.MainMenu;
 	private int _selectedLevel = 1;
 	private CountryTheme _playerCountry = GameThemes.GetCountryById("esp");
 	private CountryTheme _opponentCountry = GameThemes.GetCountryByLevel(1);
 	private int _activeMatchLevel = 1;
-	private int _playerScore;
-	private int _opponentScore;
-	private bool _isPlayerServing = true;
 	private bool _isWaitingPlayerServe;
+	private bool _isPlayerServeIntro;
 
 	private int _pressedTargetId = -1;
 	private bool _globeDragActive;
@@ -70,9 +70,10 @@ public partial class GameUiOverlay : Control
 		MouseFilter = MouseFilterEnum.Stop;
 	}
 
-	public void Setup(CampaignProgress progress)
+	public void Setup(CampaignProgress progress, PadelMatchScorer scorer)
 	{
 		_progress = progress;
+		_scorer = scorer;
 		_selectedLevel = Mathf.Clamp(_progress.UnlockedLevel, 1, GameThemes.AllCountries.Count);
 		_globe.FocusCountry(GameThemes.GetCountryByLevel(_selectedLevel), true);
 		QueueRedraw();
@@ -104,18 +105,14 @@ public partial class GameUiOverlay : Control
 		CountryTheme playerCountry,
 		CountryTheme opponentCountry,
 		int activeLevel,
-		int playerScore,
-		int opponentScore,
-		bool isPlayerServing,
-		bool isWaitingPlayerServe)
+		bool isWaitingPlayerServe,
+		bool isPlayerServeIntro)
 	{
 		_playerCountry = playerCountry;
 		_opponentCountry = opponentCountry;
 		_activeMatchLevel = activeLevel;
-		_playerScore = playerScore;
-		_opponentScore = opponentScore;
-		_isPlayerServing = isPlayerServing;
 		_isWaitingPlayerServe = isWaitingPlayerServe;
+		_isPlayerServeIntro = isPlayerServeIntro;
 		QueueRedraw();
 	}
 
@@ -157,7 +154,7 @@ public partial class GameUiOverlay : Control
 				}
 				else if (_screen == UiScreen.CountryPicker)
 				{
-					SetScreen(UiScreen.WorldMap);
+					SetScreen(_countryPickerReturnScreen);
 					GetViewport().SetInputAsHandled();
 				}
 				else if (_screen == UiScreen.WorldMap || _screen == UiScreen.InMatch || _screen == UiScreen.MatchOver)
@@ -316,7 +313,15 @@ public partial class GameUiOverlay : Control
 		switch (targetId)
 		{
 			case 1:
-				SetScreen(UiScreen.WorldMap);
+				if (!_progress.HasChosenCountry)
+				{
+					_countryPickerReturnScreen = UiScreen.MainMenu;
+					SetScreen(UiScreen.CountryPicker);
+				}
+				else
+				{
+					SetScreen(UiScreen.WorldMap);
+				}
 				break;
 			case 2:
 				ShowToast("Modo 2 Jugadores llega en la Fase 2");
@@ -335,6 +340,7 @@ public partial class GameUiOverlay : Control
 				ReturnToMenuRequested?.Invoke();
 				break;
 			case 10:
+				_countryPickerReturnScreen = UiScreen.WorldMap;
 				SetScreen(UiScreen.CountryPicker);
 				break;
 			case 11:
@@ -356,10 +362,10 @@ public partial class GameUiOverlay : Control
 				}
 				break;
 			case 14:
-				SetScreen(UiScreen.WorldMap);
+				SetScreen(_countryPickerReturnScreen);
 				break;
 			case 7:
-				bool won = _playerScore > _opponentScore;
+				bool won = _scorer.WinnerSide == CourtSide.Bottom;
 				if (won && _activeMatchLevel < GameThemes.AllCountries.Count)
 				{
 					int nextLevel = _activeMatchLevel + 1;
@@ -376,7 +382,7 @@ public partial class GameUiOverlay : Control
 				}
 				break;
 			case 8:
-				if (_playerScore > _opponentScore && _activeMatchLevel >= GameThemes.AllCountries.Count)
+				if (_scorer.WinnerSide == CourtSide.Bottom && _activeMatchLevel >= GameThemes.AllCountries.Count)
 				{
 					StartCampaignLevelRequested?.Invoke(_activeMatchLevel);
 				}
@@ -501,10 +507,10 @@ public partial class GameUiOverlay : Control
 		ArcadeGuiDraw.DrawGlossyArcadeButton(this, _guideCardRect, ArcadeGuiDraw.GoldPrimary, ArcadeGuiDraw.BronzeDarkTop, ArcadeGuiDraw.BronzeDarkBottom, false, 22f);
 
 		DrawString(font, new Vector2(_guideCardRect.Position.X, _guideCardRect.Position.Y + 58f), "CÓMO JUGAR", HorizontalAlignment.Center, _guideCardRect.Size.X, 32, ArcadeGuiDraw.GoldBright);
-		DrawString(font, new Vector2(_guideCardRect.Position.X, _guideCardRect.Position.Y + 90f), "Controles a una sola mano", HorizontalAlignment.Center, _guideCardRect.Size.X, 16, ArcadeGuiDraw.AmberSubText);
+		DrawString(font, new Vector2(_guideCardRect.Position.X, _guideCardRect.Position.Y + 90f), "Controles a una sola mano · Saque en cruzado", HorizontalAlignment.Center, _guideCardRect.Size.X, 15, ArcadeGuiDraw.AmberSubText);
 
 		DrawGuideRow(0, new Vector2(84f, 286f), "MOVERSE", "Arrastra el dedo libremente", "Colócate donde quieras sin ayudas automáticas.");
-		DrawGuideRow(1, new Vector2(84f, 496f), "GOLPEAR Y REMATAR", "Desliza hacia la red para golpear", "Suave = Globo · Con halo amarillo = Remate.");
+		DrawGuideRow(1, new Vector2(84f, 496f), "GOLPEAR Y SACAR", "Desliza hacia la red para golpear", "Saque cruzado · Suave = Globo · Halo = Remate.");
 		DrawGuideRow(2, new Vector2(84f, 706f), "CRISTAL, REJA Y POR 3", "Usa las paredes tras un bote", "Cristal limpio, reja irregular y remate ¡por 3!");
 
 		bool pressed = _pressedTargetId == 5;
@@ -571,7 +577,7 @@ public partial class GameUiOverlay : Control
 		DrawString(font, new Vector2(88f, 48f), "GIRA MUNDIAL", HorizontalAlignment.Left, 360f, 28, ArcadeGuiDraw.CreamText);
 		DrawString(font, new Vector2(88f, 72f), $"{_progress.CompletedLevels.Count} / {GameThemes.AllCountries.Count} PAÍSES SUPERADOS", HorizontalAlignment.Left, 360f, 13, ArcadeGuiDraw.GoldBright);
 
-		CountryTheme myCountry = GameThemes.GetCountryById(_progress.PlayerCountryId);
+		CountryTheme myCountry = GameThemes.GetCountryById(_progress.HasChosenCountry ? _progress.PlayerCountryId : "esp");
 		bool countryPressed = _pressedTargetId == 10;
 		float cOff = countryPressed ? 3f : 0f;
 		ArcadeGuiDraw.DrawGlossyArcadeButton(this, _playerCountryBtnRect, ArcadeGuiDraw.GoldPrimary, ArcadeGuiDraw.BronzeDarkTop, ArcadeGuiDraw.BronzeDarkBottom, countryPressed, 10f);
@@ -637,7 +643,7 @@ public partial class GameUiOverlay : Control
 			DrawString(font, new Vector2(_playLevelBtnRect.Position.X, _playLevelBtnRect.Position.Y + 50f + pOff), $"SUPERA ANTES EL NIVEL {_selectedLevel - 1}", HorizontalAlignment.Center, _playLevelBtnRect.Size.X, 19, new Color("FDBA74"));
 		}
 
-		DrawString(font, new Vector2(0f, 1070f), "Toca tu bandera arriba para elegir tu país", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 14, ArcadeGuiDraw.AmberSubText);
+		DrawString(font, new Vector2(0f, 1070f), "Mejor de 3 sets · Toca tu bandera para cambiar", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 14, ArcadeGuiDraw.AmberSubText);
 	}
 
 	private void DrawCountryPicker()
@@ -648,13 +654,17 @@ public partial class GameUiOverlay : Control
 
 		DrawString(font, new Vector2(88f, 48f + 2f), "ELIGE TU PAÍS", HorizontalAlignment.Left, 580f, 28, ArcadeGuiDraw.BronzeShadow);
 		DrawString(font, new Vector2(88f, 48f), "ELIGE TU PAÍS", HorizontalAlignment.Left, 580f, 28, ArcadeGuiDraw.CreamText);
-		DrawString(font, new Vector2(88f, 74f), "Define tu equipación y la decoración de tu campo", HorizontalAlignment.Left, 580f, 14, ArcadeGuiDraw.AmberSubText);
+
+		string sub = _progress.HasChosenCountry
+			? "Define tu equipación y la decoración de tu campo"
+			: "Escoge tu selección para iniciar la Gira Mundial";
+		DrawString(font, new Vector2(88f, 74f), sub, HorizontalAlignment.Left, 580f, 14, ArcadeGuiDraw.AmberSubText);
 
 		for (int i = 0; i < GameThemes.AllCountries.Count; i++)
 		{
 			CountryTheme c = GameThemes.AllCountries[i];
 			Rect2 cell = GetCountryCellRect(i);
-			bool isSelected = c.Id == _progress.PlayerCountryId;
+			bool isSelected = _progress.HasChosenCountry && c.Id == _progress.PlayerCountryId;
 			bool isPressed = _pressedTargetId == 100 + i;
 			float yOff = isPressed ? 4f : 0f;
 
@@ -677,40 +687,89 @@ public partial class GameUiOverlay : Control
 		Font font = ThemeDB.FallbackFont;
 		DrawBackArrowButton(_pressedTargetId == 6);
 
-		Rect2 scorePill = new Rect2(130f, 16f, 460f, 56f);
-		ArcadeGuiDraw.DrawChamferedGradient(this, scorePill, 14f, new Color(0.23f, 0.086f, 0.027f, 0.94f), new Color(0.11f, 0.039f, 0.012f, 0.94f));
-		ArcadeGuiDraw.DrawChamferedOutline(this, scorePill, 14f, ArcadeGuiDraw.GoldPrimary, 2f);
+		Rect2 board = new Rect2(104f, 12f, 512f, 70f);
+		ArcadeGuiDraw.DrawChamferedGradient(this, board, 10f, new Color(0.23f, 0.086f, 0.027f, 0.95f), new Color(0.11f, 0.039f, 0.012f, 0.95f));
+		ArcadeGuiDraw.DrawChamferedOutline(this, board, 10f, ArcadeGuiDraw.GoldPrimary, 2.0f);
 
-		GameThemes.DrawMiniFlag(this, new Rect2(150f, 34f, 28f, 20f), _playerCountry);
-		DrawString(font, new Vector2(186f, 51f), _playerCountry.ShortCode, HorizontalAlignment.Left, 52f, 16, ArcadeGuiDraw.CreamText);
-		if (_isPlayerServing)
+		Rect2 ptsPanel = new Rect2(528f, 15f, 84f, 64f);
+		ArcadeGuiDraw.DrawChamferedGradient(this, ptsPanel, 8f, ArcadeGuiDraw.OrangeDeep, new Color("7C2D12"));
+		ArcadeGuiDraw.DrawChamferedOutline(this, ptsPanel, 8f, ArcadeGuiDraw.GoldBright, 1.5f);
+
+		int setsCols = _scorer.DisplayedSetsCount;
+		for (int s = 0; s < 3; s++)
 		{
-			DrawCircle(new Vector2(246f, 44f), 4.5f, ArcadeGuiDraw.GoldBright, true, -1f, true);
+			float colX = 336f + s * 60f;
+			if (s == _scorer.CurrentSetIndex && !_scorer.IsMatchOver)
+			{
+				DrawRect(new Rect2(colX, 16f, 54f, 62f), new Color("F59E0B", 0.14f));
+			}
+
+			string topG = s < setsCols ? _scorer.OpponentSetGames[s].ToString() : "-";
+			string botG = s < setsCols ? _scorer.PlayerSetGames[s].ToString() : "-";
+			Color gColTop = s < setsCols ? ArcadeGuiDraw.CreamText : new Color("9A3412", 0.7f);
+			Color gColBot = s < setsCols ? ArcadeGuiDraw.CreamText : new Color("9A3412", 0.7f);
+
+			DrawString(font, new Vector2(colX, 39f), topG, HorizontalAlignment.Center, 54f, 18, gColTop);
+			DrawString(font, new Vector2(colX, 69f), botG, HorizontalAlignment.Center, 54f, 18, gColBot);
 		}
 
-		DrawString(font, new Vector2(258f, 54f), _playerScore.ToString(), HorizontalAlignment.Center, 54f, 28, ArcadeGuiDraw.CreamText);
+		DrawLine(new Vector2(114f, 47f), new Vector2(606f, 47f), new Color("9A3412", 0.65f), 1.4f);
 
-		bool goldenPoint = _playerScore == 6 && _opponentScore == 6;
-		string midText = goldenPoint ? "ORO" : $"NV.{_activeMatchLevel}";
-		Color midColor = goldenPoint ? ArcadeGuiDraw.GoldBright : ArcadeGuiDraw.AmberSubText;
-		DrawString(font, new Vector2(316f, 50f), midText, HorizontalAlignment.Center, 88f, 14, midColor);
+		DrawScoreboardRow(17f, _opponentCountry, _scorer.CurrentServer == CourtSide.Top, _scorer.GetPointLabel(CourtSide.Top), false);
+		DrawScoreboardRow(49f, _playerCountry, _scorer.CurrentServer == CourtSide.Bottom, _scorer.GetPointLabel(CourtSide.Bottom), true);
 
-		DrawString(font, new Vector2(408f, 54f), _opponentScore.ToString(), HorizontalAlignment.Center, 54f, 28, ArcadeGuiDraw.CreamText);
-		if (!_isPlayerServing)
+		if (_scorer.IsTieBreak)
 		{
-			DrawCircle(new Vector2(474f, 44f), 4.5f, ArcadeGuiDraw.GoldBright, true, -1f, true);
+			DrawString(font, new Vector2(268f, 40f), "TB", HorizontalAlignment.Center, 36f, 12, ArcadeGuiDraw.GoldBright);
+		}
+		else
+		{
+			DrawString(font, new Vector2(268f, 40f), $"NV{_activeMatchLevel}", HorizontalAlignment.Center, 44f, 11, ArcadeGuiDraw.AmberSubText);
 		}
 
-		DrawString(font, new Vector2(484f, 51f), _opponentCountry.ShortCode, HorizontalAlignment.Right, 52f, 16, ArcadeGuiDraw.CreamText);
-		GameThemes.DrawMiniFlag(this, new Rect2(544f, 34f, 28f, 20f), _opponentCountry);
-
-		if (_screen == UiScreen.InMatch && _isWaitingPlayerServe)
+		if (_screen == UiScreen.InMatch)
 		{
-			Rect2 serveHint = new Rect2(130f, 1140f, 460f, 46f);
-			ArcadeGuiDraw.DrawChamferedGradient(this, serveHint, 12f, new Color(0.23f, 0.086f, 0.027f, 0.90f), new Color(0.11f, 0.039f, 0.012f, 0.90f));
-			ArcadeGuiDraw.DrawChamferedOutline(this, serveHint, 12f, ArcadeGuiDraw.GoldBright, 1.8f);
-			DrawString(font, new Vector2(serveHint.Position.X, serveHint.Position.Y + 29f), "DESLIZA HACIA ARRIBA PARA SACAR", HorizontalAlignment.Center, serveHint.Size.X, 15, ArcadeGuiDraw.GoldBright);
+			if (_isPlayerServeIntro)
+			{
+				Rect2 prepHint = new Rect2(150f, 1140f, 420f, 46f);
+				ArcadeGuiDraw.DrawChamferedGradient(this, prepHint, 12f, new Color(0.23f, 0.086f, 0.027f, 0.90f), new Color(0.11f, 0.039f, 0.012f, 0.90f));
+				ArcadeGuiDraw.DrawChamferedOutline(this, prepHint, 12f, ArcadeGuiDraw.AmberSubText, 1.8f);
+				DrawString(font, new Vector2(prepHint.Position.X, prepHint.Position.Y + 29f), "PREPÁRATE · TU SAQUE", HorizontalAlignment.Center, prepHint.Size.X, 15, ArcadeGuiDraw.CreamText);
+			}
+			else if (_isWaitingPlayerServe)
+			{
+				string sideTxt = _scorer.IsRightServiceCourt
+					? "DESLIZA EN DIAGONAL AL CUADRO IZQUIERDO"
+					: "DESLIZA EN DIAGONAL AL CUADRO DERECHO";
+				if (_scorer.ServeFaultCount == 1)
+				{
+					sideTxt = "2º SAQUE · " + sideTxt;
+				}
+
+				Rect2 serveHint = new Rect2(90f, 1140f, 540f, 46f);
+				ArcadeGuiDraw.DrawChamferedGradient(this, serveHint, 12f, new Color(0.23f, 0.086f, 0.027f, 0.92f), new Color(0.11f, 0.039f, 0.012f, 0.92f));
+				ArcadeGuiDraw.DrawChamferedOutline(this, serveHint, 12f, ArcadeGuiDraw.GoldBright, 1.8f);
+				DrawString(font, new Vector2(serveHint.Position.X, serveHint.Position.Y + 29f), sideTxt, HorizontalAlignment.Center, serveHint.Size.X, 14, ArcadeGuiDraw.GoldBright);
+			}
 		}
+	}
+
+	private void DrawScoreboardRow(float rowY, CountryTheme country, bool isServing, string pointsLabel, bool isPlayerRow)
+	{
+		Font font = ThemeDB.FallbackFont;
+		GameThemes.DrawMiniFlag(this, new Rect2(120f, rowY + 6f, 26f, 17f), country);
+		DrawString(font, new Vector2(154f, rowY + 21f), country.ShortCode, HorizontalAlignment.Left, 52f, 15, isPlayerRow ? ArcadeGuiDraw.GoldBright : ArcadeGuiDraw.CreamText);
+
+		if (isServing)
+		{
+			DrawCircle(new Vector2(214f, rowY + 15f), 4.5f, ArcadeGuiDraw.GoldBright, true, -1f, true);
+			if (_scorer.ServeFaultCount == 1)
+			{
+				DrawString(font, new Vector2(224f, rowY + 20f), "2º", HorizontalAlignment.Left, 28f, 12, ArcadeGuiDraw.OrangeBright);
+			}
+		}
+
+		DrawString(font, new Vector2(528f, rowY + 22f), pointsLabel, HorizontalAlignment.Center, 84f, 19, ArcadeGuiDraw.CreamText);
 	}
 
 	private void DrawMatchOver()
@@ -719,21 +778,23 @@ public partial class GameUiOverlay : Control
 		DrawRect(new Rect2(-400f, -400f, 1600f, 2200f), new Color(0.08f, 0.03f, 0.01f, 0.78f));
 		ArcadeGuiDraw.DrawGlossyArcadeButton(this, _matchOverCardRect, ArcadeGuiDraw.GoldBright, ArcadeGuiDraw.BronzeDarkTop, ArcadeGuiDraw.BronzeDarkBottom, false, 22f);
 
-		bool playerWon = _playerScore > _opponentScore;
+		bool playerWon = _scorer.WinnerSide == CourtSide.Bottom;
 		Color resultColor = playerWon ? ArcadeGuiDraw.GoldBright : new Color("FB7185");
 		string resultText = playerWon ? "¡VICTORIA!" : "DERROTA";
 
-		DrawString(font, new Vector2(_matchOverCardRect.Position.X, 366f), $"NIVEL {_activeMatchLevel} · {_opponentCountry.Name.ToUpper()}", HorizontalAlignment.Center, _matchOverCardRect.Size.X, 15, ArcadeGuiDraw.AmberSubText);
-		DrawString(font, new Vector2(_matchOverCardRect.Position.X, 434f + 3f), resultText, HorizontalAlignment.Center, _matchOverCardRect.Size.X, 44, ArcadeGuiDraw.BronzeShadow);
-		DrawString(font, new Vector2(_matchOverCardRect.Position.X, 434f), resultText, HorizontalAlignment.Center, _matchOverCardRect.Size.X, 44, resultColor);
+		DrawString(font, new Vector2(_matchOverCardRect.Position.X, 344f), $"NIVEL {_activeMatchLevel} · {_opponentCountry.Name.ToUpper()}", HorizontalAlignment.Center, _matchOverCardRect.Size.X, 15, ArcadeGuiDraw.AmberSubText);
+		DrawString(font, new Vector2(_matchOverCardRect.Position.X, 410f + 3f), resultText, HorizontalAlignment.Center, _matchOverCardRect.Size.X, 44, ArcadeGuiDraw.BronzeShadow);
+		DrawString(font, new Vector2(_matchOverCardRect.Position.X, 410f), resultText, HorizontalAlignment.Center, _matchOverCardRect.Size.X, 44, resultColor);
 
-		GameThemes.DrawMiniFlag(this, new Rect2(182f, 496f, 48f, 32f), _playerCountry);
-		DrawString(font, new Vector2(146f, 554f), _playerCountry.Name, HorizontalAlignment.Center, 120f, 14, ArcadeGuiDraw.AmberSubText);
+		GameThemes.DrawMiniFlag(this, new Rect2(182f, 466f, 48f, 32f), _playerCountry);
+		DrawString(font, new Vector2(146f, 524f), _playerCountry.Name, HorizontalAlignment.Center, 120f, 14, ArcadeGuiDraw.AmberSubText);
 
-		DrawString(font, new Vector2(240f, 536f), $"{_playerScore}  -  {_opponentScore}", HorizontalAlignment.Center, 240f, 46, ArcadeGuiDraw.CreamText);
+		DrawString(font, new Vector2(240f, 504f), $"{_scorer.PlayerSetsWon}  -  {_scorer.OpponentSetsWon}", HorizontalAlignment.Center, 240f, 42, ArcadeGuiDraw.CreamText);
 
-		GameThemes.DrawMiniFlag(this, new Rect2(490f, 496f, 48f, 32f), _opponentCountry);
-		DrawString(font, new Vector2(454f, 554f), _opponentCountry.Name, HorizontalAlignment.Center, 120f, 14, ArcadeGuiDraw.AmberSubText);
+		GameThemes.DrawMiniFlag(this, new Rect2(490f, 466f, 48f, 32f), _opponentCountry);
+		DrawString(font, new Vector2(454f, 524f), _opponentCountry.Name, HorizontalAlignment.Center, 120f, 14, ArcadeGuiDraw.AmberSubText);
+
+		DrawString(font, new Vector2(_matchOverCardRect.Position.X, 578f), _scorer.GetSetsSummary(), HorizontalAlignment.Center, _matchOverCardRect.Size.X, 20, ArcadeGuiDraw.GoldBright);
 
 		string primaryText = playerWon
 			? (_activeMatchLevel < GameThemes.AllCountries.Count ? $"SIGUIENTE (NIVEL {_activeMatchLevel + 1})" : "VOLVER AL GLOBO")

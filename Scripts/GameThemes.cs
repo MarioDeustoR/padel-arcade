@@ -42,6 +42,7 @@ public readonly struct CountryTheme
 	public readonly Color FlagStripeC;
 	public readonly bool FlagHorizontal;
 	public readonly ExteriorMotif Motif;
+	public readonly string DecorTextureName;
 	public readonly Color ExteriorAccent;
 	public readonly CharacterStyle CharacterStyle;
 	public readonly float BotSpeed;
@@ -64,6 +65,7 @@ public readonly struct CountryTheme
 		Color flagStripeC,
 		bool flagHorizontal,
 		ExteriorMotif motif,
+		string decorTextureName,
 		Color exteriorAccent,
 		CharacterStyle characterStyle,
 		float botSpeed,
@@ -85,6 +87,7 @@ public readonly struct CountryTheme
 		FlagStripeC = flagStripeC;
 		FlagHorizontal = flagHorizontal;
 		Motif = motif;
+		DecorTextureName = decorTextureName;
 		ExteriorAccent = exteriorAccent;
 		CharacterStyle = characterStyle;
 		BotSpeed = botSpeed;
@@ -111,26 +114,26 @@ public static class GameThemes
 
 	public static readonly IReadOnlyList<CountryTheme> AllCountries = new List<CountryTheme>
 	{
-		CreateCountry("jpn", "Japón", "JPN", 1, 36.0f, 138.0f, "F8FAFC", "DC2626", "F8FAFC", false, ExteriorMotif.PalmSun, "F43F5E", new CharacterStyle(new Color("F8FAFC"), new Color("DC2626"), new Color("FDE68A"), new Color("0F172A"), new Color("DC2626"), new Color("F43F5E"), false, true)),
-		CreateCountry("aus", "Australia", "AUS", 2, -26.0f, 134.0f, "1E3A8A", "F8FAFC", "DC2626", false, ExteriorMotif.CypressTile, "FACC15", new CharacterStyle(new Color("15803D"), new Color("FACC15"), new Color("FDBA74"), new Color("92400E"), new Color("FACC15"), new Color("22C55E"), true, false)),
-		CreateCountry("can", "Canadá", "CAN", 3, 55.0f, -105.0f, "DC2626", "F8FAFC", "DC2626", false, ExteriorMotif.NordicPine, "EF4444", new CharacterStyle(new Color("DC2626"), new Color("F8FAFC"), new Color("FDBA74"), new Color("1E293B"), new Color("991B1B"), new Color("EF4444"), false, true)),
-		CreateCountry("usa", "Estados Unidos", "USA", 4, 37.0f, -97.0f, "1D4ED8", "F8FAFC", "DC2626", true, ExteriorMotif.TourSpotlight, "3B82F6", new CharacterStyle(new Color("1D4ED8"), new Color("DC2626"), new Color("FDBA74"), new Color("334155"), new Color("1E3A8A"), new Color("60A5FA"), true, false)),
-		CreateCountry("gbr", "Reino Unido", "GBR", 5, 55.5f, -4.5f, "1E3A8A", "DC2626", "F8FAFC", true, ExteriorMotif.AtlanticMosaic, "38BDF8", new CharacterStyle(new Color("1E3A8A"), new Color("F8FAFC"), new Color("FDE68A"), new Color("78350F"), new Color("DC2626"), new Color("38BDF8"), false, true)),
-		CreateCountry("ger", "Alemania", "GER", 6, 51.0f, 14.5f, "18181B", "DC2626", "FACC15", true, ExteriorMotif.NordicPine, "FACC15", new CharacterStyle(new Color("18181B"), new Color("FACC15"), new Color("FDE68A"), new Color("713F12"), new Color("DC2626"), new Color("FACC15"), true, false)),
-		CreateCountry("egy", "Egipto", "EGY", 7, 26.5f, 30.5f, "DC2626", "F8FAFC", "18181B", true, ExteriorMotif.GoldenLantern, "F59E0B", new CharacterStyle(new Color("DC2626"), new Color("18181B"), new Color("D97706"), new Color("0F172A"), new Color("F59E0B"), new Color("FBBF24"), false, true)),
-		CreateCountry("ned", "Países Bajos", "NED", 8, 54.2f, 6.8f, "DC2626", "F8FAFC", "1D4ED8", true, ExteriorMotif.TopiaryTricolor, "F97316", new CharacterStyle(new Color("F97316"), new Color("F8FAFC"), new Color("FDBA74"), new Color("B45309"), new Color("EA580C"), new Color("FB923C"), false, true)),
-		CreateCountry("bel", "Bélgica", "BEL", 9, 49.5f, 4.0f, "18181B", "FACC15", "DC2626", false, ExteriorMotif.TopiaryTricolor, "EAB308", new CharacterStyle(new Color("DC2626"), new Color("FACC15"), new Color("FDBA74"), new Color("1E293B"), new Color("18181B"), new Color("FACC15"), true, false)),
-		CreateCountry("uae", "Emiratos Árabes", "UAE", 10, 23.0f, 56.5f, "15803D", "F8FAFC", "18181B", true, ExteriorMotif.GoldenLantern, "FBBF24", new CharacterStyle(new Color("F8FAFC"), new Color("15803D"), new Color("D97706"), new Color("0F172A"), new Color("15803D"), new Color("FBBF24"), true, false)),
-		CreateCountry("qat", "Qatar", "QAT", 11, 26.5f, 49.5f, "7F1D1D", "F8FAFC", "7F1D1D", true, ExteriorMotif.GoldenLantern, "F59E0B", new CharacterStyle(new Color("881337"), new Color("FBBF24"), new Color("FDBA74"), new Color("0F172A"), new Color("9F1239"), new Color("FBBF24"), true, false)),
-		CreateCountry("mex", "México", "MEX", 12, 23.0f, -102.5f, "15803D", "F8FAFC", "DC2626", false, ExteriorMotif.PalmSun, "F59E0B", new CharacterStyle(new Color("16A34A"), new Color("F8FAFC"), new Color("FDBA74"), new Color("1E293B"), new Color("DC2626"), new Color("22C55E"), false, true)),
-		CreateCountry("chi", "Chile", "CHI", 13, -33.5f, -71.0f, "1D4ED8", "F8FAFC", "DC2626", true, ExteriorMotif.StadiumRibbons, "EF4444", new CharacterStyle(new Color("DC2626"), new Color("1D4ED8"), new Color("FDBA74"), new Color("1E293B"), new Color("1D4ED8"), new Color("EF4444"), false, true)),
-		CreateCountry("bra", "Brasil", "BRA", 14, -15.5f, -48.5f, "15803D", "FACC15", "1D4ED8", true, ExteriorMotif.PalmSun, "22C55E", new CharacterStyle(new Color("FACC15"), new Color("15803D"), new Color("D97706"), new Color("0F172A"), new Color("15803D"), new Color("FACC15"), false, true)),
-		CreateCountry("fra", "Francia", "FRA", 15, 45.0f, -0.5f, "1D4ED8", "F8FAFC", "DC2626", false, ExteriorMotif.TopiaryTricolor, "3B82F6", new CharacterStyle(new Color("1E3A8A"), new Color("EF4444"), new Color("FDBA74"), new Color("334155"), new Color("F8FAFC"), new Color("3B82F6"), false, true)),
-		CreateCountry("swe", "Suecia", "SWE", 16, 61.5f, 16.0f, "0284C7", "FACC15", "0284C7", true, ExteriorMotif.NordicPine, "EAB308", new CharacterStyle(new Color("EAB308"), new Color("0284C7"), new Color("FDE68A"), new Color("CA8A04"), new Color("38BDF8"), new Color("FACC15"), false, true)),
-		CreateCountry("por", "Portugal", "POR", 17, 38.5f, -11.0f, "15803D", "DC2626", "B91C1C", false, ExteriorMotif.AtlanticMosaic, "14B8A6", new CharacterStyle(new Color("DC2626"), new Color("16A34A"), new Color("FDBA74"), new Color("1E293B"), new Color("15803D"), new Color("EF4444"), false, true)),
-		CreateCountry("ita", "Italia", "ITA", 18, 41.0f, 14.2f, "16A34A", "F8FAFC", "EF4444", false, ExteriorMotif.CypressTile, "EA580C", new CharacterStyle(new Color("2563EB"), new Color("F8FAFC"), new Color("FDBA74"), new Color("1E293B"), new Color("1D4ED8"), new Color("60A5FA"), true, false)),
-		CreateCountry("arg", "Argentina", "ARG", 19, -34.5f, -64.0f, "38BDF8", "F8FAFC", "38BDF8", true, ExteriorMotif.StadiumRibbons, "7DD3FC", new CharacterStyle(new Color("38BDF8"), new Color("F8FAFC"), new Color("FDBA74"), new Color("0F172A"), new Color("0284C7"), new Color("7DD3FC"), true, false)),
-		CreateCountry("esp", "España", "ESP", 20, 40.2f, -2.0f, "DC2626", "FACC15", "DC2626", true, ExteriorMotif.TourSpotlight, "EF4444", new CharacterStyle(new Color("DC2626"), new Color("FACC15"), new Color("FDBA74"), new Color("1E293B"), new Color("FACC15"), new Color("EF4444"), false, true))
+		CreateCountry("jpn", "Japón", "JPN", 1, 36.0f, 138.0f, "F8FAFC", "DC2626", "F8FAFC", false, ExteriorMotif.PalmSun, "decor_sakura.png", "F43F5E", new CharacterStyle(new Color("F8FAFC"), new Color("DC2626"), new Color("FDE68A"), new Color("0F172A"), new Color("DC2626"), new Color("F43F5E"), false, true)),
+		CreateCountry("aus", "Australia", "AUS", 2, -26.0f, 134.0f, "1E3A8A", "F8FAFC", "DC2626", false, ExteriorMotif.CypressTile, "decor_coastal.png", "FACC15", new CharacterStyle(new Color("15803D"), new Color("FACC15"), new Color("FDBA74"), new Color("92400E"), new Color("FACC15"), new Color("22C55E"), true, false)),
+		CreateCountry("can", "Canadá", "CAN", 3, 55.0f, -105.0f, "DC2626", "F8FAFC", "DC2626", false, ExteriorMotif.NordicPine, "decor_nordic.png", "EF4444", new CharacterStyle(new Color("DC2626"), new Color("F8FAFC"), new Color("FDBA74"), new Color("1E293B"), new Color("991B1B"), new Color("EF4444"), false, true)),
+		CreateCountry("usa", "Estados Unidos", "USA", 4, 37.0f, -97.0f, "1D4ED8", "F8FAFC", "DC2626", true, ExteriorMotif.TourSpotlight, "decor_coastal.png", "3B82F6", new CharacterStyle(new Color("1D4ED8"), new Color("DC2626"), new Color("FDBA74"), new Color("334155"), new Color("1E3A8A"), new Color("60A5FA"), true, false)),
+		CreateCountry("gbr", "Reino Unido", "GBR", 5, 55.5f, -4.5f, "1E3A8A", "DC2626", "F8FAFC", true, ExteriorMotif.AtlanticMosaic, "decor_royal.png", "38BDF8", new CharacterStyle(new Color("1E3A8A"), new Color("F8FAFC"), new Color("FDE68A"), new Color("78350F"), new Color("DC2626"), new Color("38BDF8"), false, true)),
+		CreateCountry("ger", "Alemania", "GER", 6, 51.0f, 14.5f, "18181B", "DC2626", "FACC15", true, ExteriorMotif.NordicPine, "decor_nordic.png", "FACC15", new CharacterStyle(new Color("18181B"), new Color("FACC15"), new Color("FDE68A"), new Color("713F12"), new Color("DC2626"), new Color("FACC15"), true, false)),
+		CreateCountry("egy", "Egipto", "EGY", 7, 26.5f, 30.5f, "DC2626", "F8FAFC", "18181B", true, ExteriorMotif.GoldenLantern, "decor_desert.png", "F59E0B", new CharacterStyle(new Color("DC2626"), new Color("18181B"), new Color("D97706"), new Color("0F172A"), new Color("F59E0B"), new Color("FBBF24"), false, true)),
+		CreateCountry("ned", "Países Bajos", "NED", 8, 54.2f, 6.8f, "DC2626", "F8FAFC", "1D4ED8", true, ExteriorMotif.TopiaryTricolor, "decor_royal.png", "F97316", new CharacterStyle(new Color("F97316"), new Color("F8FAFC"), new Color("FDBA74"), new Color("B45309"), new Color("EA580C"), new Color("FB923C"), false, true)),
+		CreateCountry("bel", "Bélgica", "BEL", 9, 49.5f, 4.0f, "18181B", "FACC15", "DC2626", false, ExteriorMotif.TopiaryTricolor, "decor_royal.png", "EAB308", new CharacterStyle(new Color("DC2626"), new Color("FACC15"), new Color("FDBA74"), new Color("1E293B"), new Color("18181B"), new Color("FACC15"), true, false)),
+		CreateCountry("uae", "Emiratos Árabes", "UAE", 10, 23.0f, 56.5f, "15803D", "F8FAFC", "18181B", true, ExteriorMotif.GoldenLantern, "decor_desert.png", "FBBF24", new CharacterStyle(new Color("F8FAFC"), new Color("15803D"), new Color("D97706"), new Color("0F172A"), new Color("15803D"), new Color("FBBF24"), true, false)),
+		CreateCountry("qat", "Qatar", "QAT", 11, 26.5f, 49.5f, "7F1D1D", "F8FAFC", "7F1D1D", true, ExteriorMotif.GoldenLantern, "decor_desert.png", "F59E0B", new CharacterStyle(new Color("881337"), new Color("FBBF24"), new Color("FDBA74"), new Color("0F172A"), new Color("9F1239"), new Color("FBBF24"), true, false)),
+		CreateCountry("mex", "México", "MEX", 12, 23.0f, -102.5f, "15803D", "F8FAFC", "DC2626", false, ExteriorMotif.PalmSun, "decor_latin.png", "F59E0B", new CharacterStyle(new Color("16A34A"), new Color("F8FAFC"), new Color("FDBA74"), new Color("1E293B"), new Color("DC2626"), new Color("22C55E"), false, true)),
+		CreateCountry("chi", "Chile", "CHI", 13, -33.5f, -71.0f, "1D4ED8", "F8FAFC", "DC2626", true, ExteriorMotif.StadiumRibbons, "decor_latin.png", "EF4444", new CharacterStyle(new Color("DC2626"), new Color("1D4ED8"), new Color("FDBA74"), new Color("1E293B"), new Color("1D4ED8"), new Color("EF4444"), false, true)),
+		CreateCountry("bra", "Brasil", "BRA", 14, -15.5f, -48.5f, "15803D", "FACC15", "1D4ED8", true, ExteriorMotif.PalmSun, "decor_latin.png", "22C55E", new CharacterStyle(new Color("FACC15"), new Color("15803D"), new Color("D97706"), new Color("0F172A"), new Color("15803D"), new Color("FACC15"), false, true)),
+		CreateCountry("fra", "Francia", "FRA", 15, 45.0f, -0.5f, "1D4ED8", "F8FAFC", "DC2626", false, ExteriorMotif.TopiaryTricolor, "decor_royal.png", "3B82F6", new CharacterStyle(new Color("1E3A8A"), new Color("EF4444"), new Color("FDBA74"), new Color("334155"), new Color("F8FAFC"), new Color("3B82F6"), false, true)),
+		CreateCountry("swe", "Suecia", "SWE", 16, 61.5f, 16.0f, "0284C7", "FACC15", "0284C7", true, ExteriorMotif.NordicPine, "decor_nordic.png", "EAB308", new CharacterStyle(new Color("EAB308"), new Color("0284C7"), new Color("FDE68A"), new Color("CA8A04"), new Color("38BDF8"), new Color("FACC15"), false, true)),
+		CreateCountry("por", "Portugal", "POR", 17, 38.5f, -11.0f, "15803D", "DC2626", "B91C1C", false, ExteriorMotif.AtlanticMosaic, "decor_mediterranean.png", "14B8A6", new CharacterStyle(new Color("DC2626"), new Color("16A34A"), new Color("FDBA74"), new Color("1E293B"), new Color("15803D"), new Color("EF4444"), false, true)),
+		CreateCountry("ita", "Italia", "ITA", 18, 41.0f, 14.2f, "16A34A", "F8FAFC", "EF4444", false, ExteriorMotif.CypressTile, "decor_mediterranean.png", "EA580C", new CharacterStyle(new Color("2563EB"), new Color("F8FAFC"), new Color("FDBA74"), new Color("1E293B"), new Color("1D4ED8"), new Color("60A5FA"), true, false)),
+		CreateCountry("arg", "Argentina", "ARG", 19, -34.5f, -64.0f, "38BDF8", "F8FAFC", "38BDF8", true, ExteriorMotif.StadiumRibbons, "decor_stadium.png", "7DD3FC", new CharacterStyle(new Color("38BDF8"), new Color("F8FAFC"), new Color("FDBA74"), new Color("0F172A"), new Color("0284C7"), new Color("7DD3FC"), true, false)),
+		CreateCountry("esp", "España", "ESP", 20, 40.2f, -2.0f, "DC2626", "FACC15", "DC2626", true, ExteriorMotif.TourSpotlight, "decor_mediterranean.png", "EF4444", new CharacterStyle(new Color("DC2626"), new Color("FACC15"), new Color("FDBA74"), new Color("1E293B"), new Color("FACC15"), new Color("EF4444"), false, true))
 	};
 
 	private static CountryTheme CreateCountry(
@@ -145,6 +148,7 @@ public static class GameThemes
 		string hexC,
 		bool horizontal,
 		ExteriorMotif motif,
+		string decorTextureName,
 		string accentHex,
 		CharacterStyle style)
 	{
@@ -169,6 +173,7 @@ public static class GameThemes
 			new Color(hexC),
 			horizontal,
 			motif,
+			decorTextureName,
 			new Color(accentHex),
 			style,
 			botSpeed,
@@ -208,6 +213,14 @@ public static class GameThemes
 
 	public static void DrawMiniFlag(CanvasItem canvas, Rect2 rect, CountryTheme country)
 	{
+		Texture2D? flagTex = AssetLoader.LoadTexture($"res://Assets/Flags/{country.Id}.png");
+		if (flagTex != null)
+		{
+			canvas.DrawTextureRect(flagTex, rect, false);
+			canvas.DrawRect(rect, new Color("0F172A", 0.85f), false, 1.5f);
+			return;
+		}
+
 		if (country.FlagHorizontal)
 		{
 			float h = rect.Size.Y / 3f;

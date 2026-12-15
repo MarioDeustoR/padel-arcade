@@ -24,6 +24,7 @@ public partial class PlayerController : Node2D
 	private float _stridePhase;
 	private float _strideBlend;
 	private float _lateralLean;
+	private float _expectedServeBoxSignX = -1f;
 
 	public Vector2 PositionMeters { get; private set; } = new Vector2(0f, 7.6f);
 
@@ -39,6 +40,11 @@ public partial class PlayerController : Node2D
 	{
 		_style = style;
 		QueueRedraw();
+	}
+
+	public void SetExpectedServeBoxSignX(float boxSignX)
+	{
+		_expectedServeBoxSignX = boxSignX;
 	}
 
 	public void SetPositionMeters(Vector2 pos)
@@ -130,13 +136,10 @@ public partial class PlayerController : Node2D
 			}
 
 			SwipeIntent serveSwipe = _touchInput.ConsumeBufferedSwipe();
-			float serveTargetX = Mathf.Clamp(serveSwipe.AimX * 3.6f, -4.0f, 4.0f);
-			if (Mathf.Abs(serveTargetX) < 0.8f)
-			{
-				serveTargetX = PositionMeters.X >= 0f ? -2.4f : 2.4f;
-			}
+			float serveTargetX = Mathf.Clamp(PositionMeters.X + serveSwipe.AimX * 6.0f, -4.6f, 4.6f);
+			float serveTargetY = Mathf.Lerp(-4.4f, -6.4f, serveSwipe.Power);
 
-			_ball.LaunchTowards(new Vector2(serveTargetX, -6.2f), 0.90f, ShotType.Flat, CourtSide.Bottom);
+			_ball.LaunchServeTowards(new Vector2(serveTargetX, serveTargetY), 0.88f, CourtSide.Bottom, _expectedServeBoxSignX);
 			_swingTimer = SwingDuration;
 			_accentColor = GetAccentForShot(ShotType.Flat);
 			ShotHit?.Invoke(ShotType.Flat, _ball.PositionMeters);

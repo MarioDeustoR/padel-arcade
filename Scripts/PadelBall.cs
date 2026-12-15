@@ -28,6 +28,8 @@ public partial class PadelBall : Node2D
 	private bool _isSimulating;
 	private float _haloPulse;
 	private float _serveBouncePhase;
+	private float _expectedServeBoxSignX = -1f;
+	private bool _serveClippedNetCord;
 
 	public Vector2 PositionMeters { get; private set; }
 	public float HeightZ { get; private set; }
@@ -41,6 +43,7 @@ public partial class PadelBall : Node2D
 	public bool IsLiveRally { get; private set; }
 	public bool HasExitedOutWinner { get; private set; }
 	public bool IsWaitingPlayerServe { get; private set; }
+	public bool IsServeShot { get; private set; }
 
 	public event Action<WallHitInfo>? WallHit;
 	public event Action<BounceInfo>? GroundBounced;
@@ -59,6 +62,8 @@ public partial class PadelBall : Node2D
 		IsLiveRally = false;
 		HasExitedOutWinner = false;
 		IsWaitingPlayerServe = false;
+		IsServeShot = false;
+		_serveClippedNetCord = false;
 		_isSimulating = false;
 		_trail.Clear();
 		QueueRedraw();
@@ -77,13 +82,25 @@ public partial class PadelBall : Node2D
 		IsLiveRally = false;
 		HasExitedOutWinner = false;
 		IsWaitingPlayerServe = true;
+		IsServeShot = false;
+		_serveClippedNetCord = false;
 		_isSimulating = false;
 		_serveBouncePhase = 0f;
 		_trail.Clear();
 		QueueRedraw();
 	}
 
+	public void LaunchServeTowards(Vector2 targetMeters, float flightTime, CourtSide hitterSide, float expectedBoxSignX)
+	{
+		LaunchInternal(targetMeters, flightTime, ShotType.Flat, hitterSide, true, expectedBoxSignX);
+	}
+
 	public void LaunchTowards(Vector2 targetMeters, float flightTime, ShotType shotType, CourtSide hitterSide)
+	{
+		LaunchInternal(targetMeters, flightTime, shotType, hitterSide, false, 0f);
+	}
+
+	private void LaunchInternal(Vector2 targetMeters, float flightTime, ShotType shotType, CourtSide hitterSide, bool isServe, float expectedBoxSignX)
 	{
 		float clampedTime = Mathf.Max(flightTime, 0.16f);
 		float expFactor = 1f - Mathf.Exp(-AirDrag * clampedTime);
@@ -98,6 +115,9 @@ public partial class PadelBall : Node2D
 		IsLiveRally = true;
 		HasExitedOutWinner = false;
 		IsWaitingPlayerServe = false;
+		IsServeShot = isServe;
+		_expectedServeBoxSignX = expectedBoxSignX;
+		_serveClippedNetCord = false;
 		_isSimulating = true;
 		_trail.Clear();
 		QueueRedraw();
@@ -204,13 +224,28 @@ public partial class PadelBall : Node2D
 			WallHit?.Invoke(new WallHitInfo(PositionMeters, HeightZ, WallSurface.Net, false));
 			if (IsLiveRally)
 			{
-				EndRally(RallyEndReason.NetFault, TargetSide, PositionMeters);
+				if (BouncesInTargetSide >= 1)
+				{
+					EndRally(RallyEndReason.ReturnedToHitterCourt, LastHitterSide, PositionMeters);
+				}
+				else if (IsServeShot)
+				{
+					EndRally(RallyEndReason.ServiceFault, TargetSide, PositionMeters);
+				}
+				else
+				{
+					EndRally(RallyEndReason.NetFault, TargetSide, PositionMeters);
+				}
 			}
 		}
 		else if (zAtNet <= netHeight + 0.035f)
 		{
 			VelocityXY *= 0.55f;
 			VelocityZ = Mathf.Max(VelocityZ, 2.0f);
+			if (IsServeShot && BouncesInTargetSide == 0)
+			{
+				_serveClippedNetCord = true;
+			}
 			WallHit?.Invoke(new WallHitInfo(new Vector2(xAtNet, 0f), zAtNet, WallSurface.NetCord, false));
 		}
 	}
@@ -232,9 +267,24 @@ public partial class PadelBall : Node2D
 				VelocityZ = Mathf.Abs(VelocityZ) * 0.60f;
 				VelocityXY *= 0.75f;
 				GroundBounced?.Invoke(new BounceInfo(PositionMeters, bounceSide, 1, ActiveShotType));
-				EndRally(RallyEndReason.OwnSideBounce, TargetSide, PositionMeters);
+				if (BouncesInTargetSide >= 1)
+				{
+					EndRally(RallyEndReason.ReturnedToHitterCourt, LastHitterSide, PositionMeters);
+				}
+				else if (IsServeShot)
+				{
+					EndRally(RallyEndReason.ServiceFault, TargetSide, PositionMeters);
+				}
+				else
+				{
+					EndRally(RallyEndReason.OwnSideBounce, TargetSide, PositionMeters);
+				}
 				return;
 			}
+
+			bool checkServeBox = IsServeShot && BouncesInTargetSide == 0;
+			bool validServeX = _expectedServeBoxSignX < 0f ? PositionMeters.X <= 0.08f : PositionMeters.X >= -0.08f;
+			bool validServeY = Mathf.Abs(PositionMeters.Y) <= CourtConfig.ServiceLineY + 0.10f;
 
 			BouncesInTargetSide++;
 			ShotType bouncedShot = ActiveShotType;
@@ -261,6 +311,21 @@ public partial class PadelBall : Node2D
 
 			ActiveShotType = ShotType.Flat;
 			GroundBounced?.Invoke(new BounceInfo(PositionMeters, bounceSide, BouncesInTargetSide, bouncedShot));
+
+			if (checkServeBox)
+			{
+				if (!validServeX || !validServeY)
+				{
+					EndRally(RallyEndReason.ServiceFault, TargetSide, PositionMeters);
+					return;
+				}
+
+				if (_serveClippedNetCord)
+				{
+					EndRally(RallyEndReason.ServiceLet, LastHitterSide, PositionMeters);
+					return;
+				}
+			}
 
 			if (BouncesInTargetSide >= 2)
 			{
@@ -298,9 +363,16 @@ public partial class PadelBall : Node2D
 		float signX = Mathf.Sign(PositionMeters.X);
 		PositionMeters = new Vector2(signX * (CourtConfig.HalfWidth - 0.015f), PositionMeters.Y);
 
-		if (IsLiveRally && wallSide == TargetSide && BouncesInTargetSide == 0)
+		if (IsLiveRally)
 		{
-			EndRally(RallyEndReason.OutWallFault, TargetSide, PositionMeters);
+			if (wallSide != TargetSide && BouncesInTargetSide >= 1)
+			{
+				EndRally(RallyEndReason.ReturnedToHitterCourt, LastHitterSide, PositionMeters);
+			}
+			else if (wallSide == TargetSide && BouncesInTargetSide == 0)
+			{
+				EndRally(IsServeShot ? RallyEndReason.ServiceFault : RallyEndReason.OutWallFault, TargetSide, PositionMeters);
+			}
 		}
 
 		bool isGlass = CourtConfig.IsSideGlass(PositionMeters.Y);
@@ -319,6 +391,11 @@ public partial class PadelBall : Node2D
 			VelocityXY = reflected;
 			VelocityZ += (float)GD.RandRange(-0.8, 0.8);
 			WallHit?.Invoke(new WallHitInfo(PositionMeters, HeightZ, WallSurface.Mesh, false));
+
+			if (IsLiveRally && IsServeShot && wallSide == TargetSide && BouncesInTargetSide == 1)
+			{
+				EndRally(RallyEndReason.ServiceFault, TargetSide, PositionMeters);
+			}
 		}
 	}
 
@@ -340,9 +417,16 @@ public partial class PadelBall : Node2D
 		float signY = Mathf.Sign(PositionMeters.Y);
 		PositionMeters = new Vector2(PositionMeters.X, signY * (CourtConfig.HalfLength - 0.015f));
 
-		if (IsLiveRally && wallSide == TargetSide && BouncesInTargetSide == 0)
+		if (IsLiveRally)
 		{
-			EndRally(RallyEndReason.OutWallFault, TargetSide, PositionMeters);
+			if (wallSide != TargetSide && BouncesInTargetSide >= 1)
+			{
+				EndRally(RallyEndReason.ReturnedToHitterCourt, LastHitterSide, PositionMeters);
+			}
+			else if (wallSide == TargetSide && BouncesInTargetSide == 0)
+			{
+				EndRally(IsServeShot ? RallyEndReason.ServiceFault : RallyEndReason.OutWallFault, TargetSide, PositionMeters);
+			}
 		}
 
 		bool isGlass = HeightZ <= CourtConfig.BackGlassHeight;

@@ -34,7 +34,10 @@ public enum RallyEndReason
 	OutWallFault,
 	OwnSideBounce,
 	PorTres,
-	PorCuatro
+	PorCuatro,
+	ReturnedToHitterCourt,
+	ServiceFault,
+	ServiceLet
 }
 
 public readonly struct WallHitInfo

@@ -46,6 +46,7 @@ public partial class TouchInputController : Node
 	private SwipeIntent _bufferedSwipe;
 
 	public bool InputEnabled { get; set; } = true;
+	public bool IsServeMode { get; set; }
 	public Rect2 IgnoredTopButtonRect { get; set; } = new Rect2(0f, 0f, 88f, 78f);
 
 	public override void _Input(InputEvent @event)
@@ -91,17 +92,19 @@ public partial class TouchInputController : Node
 				Vector2 recentDelta = touch.Position - anchor.Pos;
 				double elapsed = Math.Max(now - anchor.TimeSec, 0.03);
 
-				if (recentDelta.Y < -16f && recentDelta.Length() >= 22f)
+				float relMinUp = IsServeMode ? 24f : 16f;
+				float relMinDist = IsServeMode ? 38f : 22f;
+				if (recentDelta.Y < -relMinUp && recentDelta.Length() >= relMinDist)
 				{
 					float recentSpeed = recentDelta.Length() / (float)elapsed;
-					if (recentSpeed < 520f)
+					if (!IsServeMode && recentSpeed < 520f)
 					{
 						if (now - _lastFastSwipeTime > 0.12)
 						{
 							RegisterSwipe(recentDelta, recentSpeed, true, now);
 						}
 					}
-					else
+					else if (recentSpeed >= (IsServeMode ? 460f : 520f))
 					{
 						_lastFastSwipeTime = now;
 						RegisterSwipe(recentDelta, recentSpeed, false, now);
@@ -126,13 +129,17 @@ public partial class TouchInputController : Node
 
 		_accumulatedDragPixels += drag.Relative;
 
-		if (TryGetWindowGesture(now, FastWindowSec, MinFastSwipeDistPx, MinFastSwipeUpPx, 0.015, out Vector2 fastDelta, out float fastSpeed)
-			&& fastSpeed >= FastSwipeSpeedPx)
+		float minDist = IsServeMode ? 38f : MinFastSwipeDistPx;
+		float minUp = IsServeMode ? 22f : MinFastSwipeUpPx;
+		float minSpeed = IsServeMode ? 460f : FastSwipeSpeedPx;
+
+		if (TryGetWindowGesture(now, FastWindowSec, minDist, minUp, 0.015, out Vector2 fastDelta, out float fastSpeed)
+			&& fastSpeed >= minSpeed)
 		{
 			_lastFastSwipeTime = now;
 			RegisterSwipe(fastDelta, fastSpeed, false, now);
 		}
-		else if (now - _lastFastSwipeTime > 0.18
+		else if (!IsServeMode && now - _lastFastSwipeTime > 0.18
 			&& TryGetWindowGesture(now, LobWindowSec, 30f, 30f, 0.04, out Vector2 lobDelta, out float lobSpeed)
 			&& lobSpeed >= 210f
 			&& lobSpeed < FastSwipeSpeedPx
@@ -233,5 +240,13 @@ public partial class TouchInputController : Node
 	{
 		_hasBufferedSwipe = false;
 		_accumulatedDragPixels = Vector2.Zero;
+	}
+
+	public void ResetFullTouchState()
+	{
+		ClearBuffer();
+		_activeFingerIndex = -1;
+		_samples.Clear();
+		_lastFastSwipeTime = -10.0;
 	}
 }
