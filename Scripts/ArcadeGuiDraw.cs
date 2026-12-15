@@ -14,169 +14,203 @@ public static class ArcadeGuiDraw
 	public static readonly Color CreamText = new Color("FFFBEB");
 	public static readonly Color AmberSubText = new Color("FCD34D");
 
-	public static void DrawVerticalGradientRect(CanvasItem canvas, Rect2 rect, Color topColor, Color bottomColor)
-	{
-		Vector2[] pts =
-		{
-			rect.Position,
-			rect.Position + new Vector2(rect.Size.X, 0f),
-			rect.Position + rect.Size,
-			rect.Position + new Vector2(0f, rect.Size.Y)
-		};
-		Color[] cols = { topColor, topColor, bottomColor, bottomColor };
-		canvas.DrawPolygon(pts, cols);
-	}
+	private static StyleBoxTexture? _darkPanelBox;
+	private static StyleBoxTexture? _darkPanelPressedBox;
+	private static StyleBoxTexture? _darkPanelMutedBox;
+	private static StyleBoxTexture? _darkPanelGhostBox;
+	private static StyleBoxTexture? _goldBtnBox;
+	private static StyleBoxTexture? _goldBtnPressedBox;
 
-	public static Vector2[] BuildChamferedRect(Rect2 rect, float cut)
+	public static void DrawMenuBackground(CanvasItem canvas, float time, bool darkenedForOverlay)
 	{
-		float x = rect.Position.X;
-		float y = rect.Position.Y;
-		float w = rect.Size.X;
-		float h = rect.Size.Y;
-		float c = Mathf.Min(cut, Mathf.Min(w, h) * 0.35f);
-
-		return new[]
+		Texture2D? bgTex = AssetLoader.LoadTexture("res://Assets/UI/menu_bg.jpg");
+		if (bgTex != null)
 		{
-			new Vector2(x + c, y),
-			new Vector2(x + w - c, y),
-			new Vector2(x + w, y + c),
-			new Vector2(x + w, y + h - c),
-			new Vector2(x + w - c, y + h),
-			new Vector2(x + c, y + h),
-			new Vector2(x, y + h - c),
-			new Vector2(x, y + c)
-		};
-	}
-
-	public static void DrawChamferedGradient(CanvasItem canvas, Rect2 rect, float cut, Color topColor, Color bottomColor)
-	{
-		Vector2[] pts = BuildChamferedRect(rect, cut);
-		Color[] cols = new Color[pts.Length];
-		float invH = rect.Size.Y > 0.001f ? 1f / rect.Size.Y : 0f;
-		for (int i = 0; i < pts.Length; i++)
-		{
-			float t = Mathf.Clamp((pts[i].Y - rect.Position.Y) * invH, 0f, 1f);
-			cols[i] = topColor.Lerp(bottomColor, t);
+			Color tint = darkenedForOverlay ? new Color(0.58f, 0.48f, 0.42f, 1f) : Colors.White;
+			canvas.DrawTextureRect(bgTex, new Rect2(-40f, -40f, CourtConfig.ViewportWidth + 80f, CourtConfig.ViewportHeight + 80f), false, tint);
 		}
-		canvas.DrawPolygon(pts, cols);
-	}
-
-	public static void DrawChamferedOutline(CanvasItem canvas, Rect2 rect, float cut, Color color, float width)
-	{
-		Vector2[] pts = BuildChamferedRect(rect, cut);
-		Vector2[] closed = new Vector2[pts.Length + 1];
-		for (int i = 0; i < pts.Length; i++)
+		else
 		{
-			closed[i] = pts[i];
-		}
-		closed[pts.Length] = pts[0];
-		canvas.DrawPolyline(closed, color, width, true);
-	}
-
-	public static void DrawArcadeSunburstBackground(CanvasItem canvas, float time, bool compactGlobeMode)
-	{
-		Color topCol = compactGlobeMode ? new Color("D97706") : new Color("FACC15");
-		Color midCol = compactGlobeMode ? new Color("9A3412") : new Color("F97316");
-		Color botCol = compactGlobeMode ? new Color("431407") : new Color("9A3412");
-
-		DrawVerticalGradientRect(canvas, new Rect2(-400f, -400f, 1600f, 940f), topCol, midCol);
-		DrawVerticalGradientRect(canvas, new Rect2(-400f, 540f, 1600f, 1260f), midCol, botCol);
-
-		Vector2 sunCenter = new Vector2(360f, compactGlobeMode ? 446f : 225f);
-		int rayCount = 16;
-		float rayAlpha = compactGlobeMode ? 0.09f : 0.16f;
-		Color rayColor = new Color(1f, 0.96f, 0.65f, rayAlpha);
-		float spin = time * 0.12f;
-
-		for (int i = 0; i < rayCount; i++)
-		{
-			float angle = spin + i * (Mathf.Tau / rayCount);
-			Vector2 p1 = sunCenter + new Vector2(Mathf.Cos(angle - 0.09f), Mathf.Sin(angle - 0.09f)) * 1350f;
-			Vector2 p2 = sunCenter + new Vector2(Mathf.Cos(angle + 0.09f), Mathf.Sin(angle + 0.09f)) * 1350f;
-			canvas.DrawColoredPolygon(new[] { sunCenter, p1, p2 }, rayColor);
+			canvas.DrawRect(new Rect2(-400f, -400f, 1600f, 2200f), new Color("EA580C"));
 		}
 
-		Color stripeCol = new Color(1f, 0.94f, 0.54f, compactGlobeMode ? 0.05f : 0.09f);
-		for (int i = 0; i < 4; i++)
-		{
-			float y = 140f + i * 280f;
-			canvas.DrawLine(new Vector2(-120f, y + 180f), new Vector2(840f, y - 160f), stripeCol, 28f, true);
-		}
-
-		if (!compactGlobeMode)
-		{
-			Color ghostCourt = new Color("FFFBEB", 0.08f);
-			Vector2[] courtQuad =
-			{
-				new Vector2(210f, 380f),
-				new Vector2(510f, 380f),
-				new Vector2(690f, 1180f),
-				new Vector2(30f, 1180f)
-			};
-			canvas.DrawPolyline(new[] { courtQuad[0], courtQuad[1], courtQuad[2], courtQuad[3], courtQuad[0] }, ghostCourt, 3.5f, true);
-			canvas.DrawLine(new Vector2(142f, 680f), new Vector2(578f, 680f), ghostCourt, 4.5f, true);
-			canvas.DrawLine(new Vector2(360f, 520f), new Vector2(360f, 960f), ghostCourt, 2.5f, true);
-		}
-
-		for (int i = 0; i < 14; i++)
+		for (int i = 0; i < 12; i++)
 		{
 			float fx = ((i * 197 + 83) % 680) + 20f;
-			float speed = 18f + (i % 5) * 8f;
-			float fy = 1280f - ((time * speed + i * 95f) % 1280f);
-			float twinkle = 0.25f + 0.35f * Mathf.Abs(Mathf.Sin(time * 2.2f + i * 1.1f));
-			float rad = 2.2f + (i % 3) * 1.3f;
-			canvas.DrawCircle(new Vector2(fx, fy), rad, new Color(1f, 0.97f, 0.72f, twinkle), true, -1f, true);
+			float speed = 16f + (i % 4) * 7f;
+			float fy = 1280f - ((time * speed + i * 105f) % 1280f);
+			float twinkle = 0.22f + 0.30f * Mathf.Abs(Mathf.Sin(time * 2.0f + i * 1.1f));
+			float rad = 2.0f + (i % 3) * 1.2f;
+			canvas.DrawCircle(new Vector2(fx, fy), rad, new Color(1f, 0.96f, 0.72f, twinkle), true, -1f, true);
 		}
 	}
 
-	public static void DrawGlossyArcadeButton(
-		CanvasItem canvas,
-		Rect2 rect,
-		Color borderGold,
-		Color faceTop,
-		Color faceBottom,
-		bool isPressed,
-		float cut = 14f)
+	public static void DrawTexturedDarkPanel(CanvasItem canvas, Rect2 rect, bool isPressed, Color? customModulate = null)
 	{
 		float pressOffset = isPressed ? 4f : 0f;
-		Rect2 shadowRect = new Rect2(rect.Position + new Vector2(0f, 6f), rect.Size);
-		DrawChamferedGradient(canvas, shadowRect, cut, BronzeShadow, BronzeShadow);
+		Rect2 drawRect = new Rect2(rect.Position + new Vector2(0f, pressOffset), rect.Size);
 
-		Rect2 faceRect = new Rect2(rect.Position + new Vector2(0f, pressOffset), rect.Size);
-		DrawChamferedGradient(canvas, faceRect, cut, faceTop, faceBottom);
+		if (customModulate.HasValue && customModulate.Value.A < 0.85f)
+		{
+			Texture2D? fadeTex = AssetLoader.LoadTexture("res://Assets/UI/panel_dark.png");
+			if (fadeTex != null)
+			{
+				canvas.DrawTextureRect(fadeTex, drawRect, false, customModulate.Value);
+			}
+			else
+			{
+				canvas.DrawRect(drawRect, new Color(BronzeDarkBottom.R, BronzeDarkBottom.G, BronzeDarkBottom.B, customModulate.Value.A));
+			}
+			return;
+		}
 
-		Rect2 glossRect = new Rect2(
-			faceRect.Position + new Vector2(4f, 4f),
-			new Vector2(faceRect.Size.X - 8f, faceRect.Size.Y * 0.38f)
-		);
-		Vector2[] glossPts = BuildChamferedRect(glossRect, Mathf.Max(4f, cut - 3f));
-		glossPts[4] = new Vector2(glossRect.Position.X + glossRect.Size.X - 2f, glossRect.Position.Y + glossRect.Size.Y);
-		glossPts[5] = new Vector2(glossRect.Position.X + 2f, glossRect.Position.Y + glossRect.Size.Y);
-		canvas.DrawColoredPolygon(glossPts, new Color(1f, 0.985f, 0.92f, 0.14f));
+		StyleBoxTexture? box = GetDarkPanelBox(isPressed, customModulate);
+		if (box != null && rect.Size.X >= 48f && rect.Size.Y >= 42f)
+		{
+			canvas.DrawStyleBox(box, drawRect);
+			return;
+		}
 
-		DrawChamferedOutline(canvas, faceRect, cut, borderGold, 3.0f);
-		Rect2 innerBevel = new Rect2(faceRect.Position + new Vector2(3f, 3f), faceRect.Size - new Vector2(6f, 6f));
-		DrawChamferedOutline(canvas, innerBevel, Mathf.Max(4f, cut - 2f), new Color(OrangeDeep.R, OrangeDeep.G, OrangeDeep.B, 0.55f), 1.5f);
+		Texture2D? raw = AssetLoader.LoadTexture("res://Assets/UI/panel_dark.png");
+		if (raw != null)
+		{
+			canvas.DrawTextureRect(raw, drawRect, false, customModulate ?? Colors.White);
+		}
+		else
+		{
+			canvas.DrawRect(drawRect, BronzeDarkBottom);
+		}
 	}
 
-	public static void DrawArcadeLogo(CanvasItem canvas, float centerY, float time)
+	public static void DrawTexturedGoldButton(CanvasItem canvas, Rect2 rect, bool isPressed)
+	{
+		float pressOffset = isPressed ? 4f : 0f;
+		Rect2 drawRect = new Rect2(rect.Position + new Vector2(0f, pressOffset), rect.Size);
+
+		StyleBoxTexture? box = GetGoldButtonBox(isPressed);
+		if (box != null && rect.Size.X >= 48f && rect.Size.Y >= 40f)
+		{
+			canvas.DrawStyleBox(box, drawRect);
+			return;
+		}
+
+		Texture2D? raw = AssetLoader.LoadTexture("res://Assets/UI/btn_gold.png");
+		if (raw != null)
+		{
+			canvas.DrawTextureRect(raw, drawRect, false, isPressed ? new Color(1.1f, 1.05f, 0.95f, 1f) : Colors.White);
+		}
+		else
+		{
+			canvas.DrawRect(drawRect, OrangeBright);
+		}
+	}
+
+	public static void DrawLogoBanner(CanvasItem canvas, float centerY, float time)
 	{
 		Font font = ThemeDB.FallbackFont;
-		Rect2 plate = new Rect2(92f, centerY - 94f, 536f, 186f);
-		DrawGlossyArcadeButton(canvas, plate, GoldBright, BronzeDarkTop, BronzeDarkBottom, false, 22f);
+		Rect2 plate = new Rect2(76f, centerY - 102f, 568f, 214f);
+		Texture2D? bannerTex = AssetLoader.LoadTexture("res://Assets/UI/logo_banner.png");
 
-		canvas.DrawString(font, new Vector2(0f, centerY - 22f + 5f), "PADEL", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 58, BronzeShadow);
-		canvas.DrawString(font, new Vector2(0f, centerY - 22f), "PADEL", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 58, CreamText);
+		if (bannerTex != null)
+		{
+			canvas.DrawTextureRect(bannerTex, plate, false);
+		}
+		else
+		{
+			DrawTexturedDarkPanel(canvas, plate, false);
+		}
 
-		canvas.DrawString(font, new Vector2(0f, centerY + 38f + 5f), "ARCADE", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 54, BronzeShadow);
-		canvas.DrawString(font, new Vector2(2f, centerY + 38f + 2f), "ARCADE", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 54, OrangeDeep);
-		canvas.DrawString(font, new Vector2(0f, centerY + 38f), "ARCADE", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 54, GoldBright);
+		canvas.DrawString(font, new Vector2(0f, centerY - 18f + 5f), "PADEL", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 58, BronzeShadow);
+		canvas.DrawString(font, new Vector2(0f, centerY - 18f), "PADEL", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 58, CreamText);
+
+		canvas.DrawString(font, new Vector2(0f, centerY + 42f + 5f), "ARCADE", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 52, BronzeShadow);
+		canvas.DrawString(font, new Vector2(2f, centerY + 42f + 2f), "ARCADE", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 52, OrangeDeep);
+		canvas.DrawString(font, new Vector2(0f, centerY + 42f), "ARCADE", HorizontalAlignment.Center, CourtConfig.ViewportWidth, 52, GoldBright);
 
 		float bob = Mathf.Sin(time * 4.2f) * 4f;
-		Vector2 ballPos = new Vector2(566f, centerY - 40f + bob);
-		canvas.DrawLine(ballPos + new Vector2(-38f, 12f), ballPos, new Color("F97316", 0.7f), 8f, true);
-		canvas.DrawCircle(ballPos, 15f, BronzeShadow, true, -1f, true);
-		canvas.DrawCircle(ballPos, 12.5f, GoldBright, true, -1f, true);
-		canvas.DrawCircle(ballPos + new Vector2(-3f, -3f), 4.5f, CreamText, true, -1f, true);
+		Vector2 ballPos = new Vector2(562f, centerY - 38f + bob);
+		canvas.DrawLine(ballPos + new Vector2(-34f, 10f), ballPos, new Color("F97316", 0.72f), 7f, true);
+		canvas.DrawCircle(ballPos, 14f, BronzeShadow, true, -1f, true);
+		canvas.DrawCircle(ballPos, 11.5f, GoldBright, true, -1f, true);
+		canvas.DrawCircle(ballPos + new Vector2(-3f, -3f), 4f, CreamText, true, -1f, true);
+	}
+
+	private static StyleBoxTexture? GetDarkPanelBox(bool pressed, Color? customModulate)
+	{
+		Texture2D? tex = AssetLoader.LoadTexture("res://Assets/UI/panel_dark.png");
+		if (tex == null)
+		{
+			return null;
+		}
+
+		if (customModulate.HasValue && !pressed)
+		{
+			if (customModulate.Value.A < 0.92f)
+			{
+				if (_darkPanelGhostBox == null)
+				{
+					_darkPanelGhostBox = CreateNineSlice(tex, 20f, new Color(1f, 0.96f, 0.88f, 0.88f));
+				}
+				return _darkPanelGhostBox;
+			}
+
+			if (_darkPanelMutedBox == null)
+			{
+				_darkPanelMutedBox = CreateNineSlice(tex, 20f, new Color(0.86f, 0.80f, 0.78f, 0.95f));
+			}
+			return _darkPanelMutedBox;
+		}
+
+		if (pressed)
+		{
+			if (_darkPanelPressedBox == null)
+			{
+				_darkPanelPressedBox = CreateNineSlice(tex, 20f, new Color(1.12f, 1.06f, 0.96f, 1f));
+			}
+			return _darkPanelPressedBox;
+		}
+
+		if (_darkPanelBox == null)
+		{
+			_darkPanelBox = CreateNineSlice(tex, 20f, Colors.White);
+		}
+		return _darkPanelBox;
+	}
+
+	private static StyleBoxTexture? GetGoldButtonBox(bool pressed)
+	{
+		Texture2D? tex = AssetLoader.LoadTexture("res://Assets/UI/btn_gold.png");
+		if (tex == null)
+		{
+			return null;
+		}
+
+		if (pressed)
+		{
+			if (_goldBtnPressedBox == null)
+			{
+				_goldBtnPressedBox = CreateNineSlice(tex, 18f, new Color(1.10f, 1.04f, 0.92f, 1f));
+			}
+			return _goldBtnPressedBox;
+		}
+
+		if (_goldBtnBox == null)
+		{
+			_goldBtnBox = CreateNineSlice(tex, 18f, Colors.White);
+		}
+		return _goldBtnBox;
+	}
+
+	private static StyleBoxTexture CreateNineSlice(Texture2D tex, float margin, Color modulate)
+	{
+		return new StyleBoxTexture
+		{
+			Texture = tex,
+			TextureMarginLeft = margin,
+			TextureMarginTop = margin,
+			TextureMarginRight = margin,
+			TextureMarginBottom = margin,
+			ModulateColor = modulate
+		};
 	}
 }
