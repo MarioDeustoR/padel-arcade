@@ -28,6 +28,8 @@ public partial class ImpactEffects : Node2D
 	{
 		public string Text;
 		public Vector2 ScreenPos;
+		public Vector2 DriftVelocity;
+		public float Rotation;
 		public Color BaseColor;
 		public int FontSize;
 		public float Age;
@@ -37,6 +39,8 @@ public partial class ImpactEffects : Node2D
 	private readonly List<BounceRing> _rings = new List<BounceRing>();
 	private readonly List<Spark> _sparks = new List<Spark>();
 	private readonly List<FloatingCallout> _callouts = new List<FloatingCallout>();
+
+	public bool IsTwoPlayersMode { get; set; }
 
 	public void SpawnBounceRing(Vector2 meters, Color color, float maxRadius = 28f)
 	{
@@ -77,12 +81,31 @@ public partial class ImpactEffects : Node2D
 	{
 		Vector2 screenPos = CourtConfig.MetersToScreen(meters);
 		screenPos.X = Mathf.Clamp(screenPos.X, 130f, CourtConfig.ViewportWidth - 130f);
-		screenPos.Y = Mathf.Clamp(screenPos.Y - 24f, 90f, CourtConfig.ViewportHeight - 180f);
+		screenPos.Y = Mathf.Clamp(screenPos.Y - 24f, 140f, CourtConfig.ViewportHeight - 180f);
+
+		float rotation = 0f;
+		Vector2 drift = new Vector2(0f, -34f);
+
+		if (IsTwoPlayersMode)
+		{
+			if (Mathf.Abs(meters.Y) <= 0.6f)
+			{
+				rotation = -Mathf.Pi * 0.5f;
+				drift = new Vector2(-24f, 0f);
+			}
+			else if (meters.Y < -0.6f)
+			{
+				rotation = Mathf.Pi;
+				drift = new Vector2(0f, 34f);
+			}
+		}
 
 		_callouts.Add(new FloatingCallout
 		{
 			Text = text,
 			ScreenPos = screenPos,
+			DriftVelocity = drift,
+			Rotation = rotation,
 			BaseColor = color,
 			FontSize = fontSize,
 			Age = 0f,
@@ -141,7 +164,7 @@ public partial class ImpactEffects : Node2D
 			}
 			else
 			{
-				callout.ScreenPos += new Vector2(0f, -34f * dt);
+				callout.ScreenPos += callout.DriftVelocity * dt;
 				_callouts[i] = callout;
 			}
 		}
@@ -181,9 +204,12 @@ public partial class ImpactEffects : Node2D
 			float alpha = t < 0.7f ? 1f : 1f - (t - 0.7f) / 0.3f;
 			Color shadowColor = new Color(0f, 0f, 0f, alpha * 0.65f);
 			Color textColor = new Color(callout.BaseColor.R, callout.BaseColor.G, callout.BaseColor.B, alpha);
+			float baselineOffset = callout.FontSize * 0.35f;
 
-			DrawString(font, new Vector2(callout.ScreenPos.X - 218f, callout.ScreenPos.Y + 2f), callout.Text, HorizontalAlignment.Center, 440f, callout.FontSize, shadowColor);
-			DrawString(font, new Vector2(callout.ScreenPos.X - 220f, callout.ScreenPos.Y), callout.Text, HorizontalAlignment.Center, 440f, callout.FontSize, textColor);
+			DrawSetTransform(callout.ScreenPos, callout.Rotation, Vector2.One);
+			DrawString(font, new Vector2(-218f, baselineOffset + 2f), callout.Text, HorizontalAlignment.Center, 440f, callout.FontSize, shadowColor);
+			DrawString(font, new Vector2(-220f, baselineOffset), callout.Text, HorizontalAlignment.Center, 440f, callout.FontSize, textColor);
+			DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
 		}
 	}
 }

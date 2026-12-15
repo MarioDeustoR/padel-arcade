@@ -34,7 +34,7 @@ public partial class GameUiOverlay : Control
 	private readonly Rect2 _guideCloseBtnRect = new Rect2(84f, 998f, 552f, 78f);
 
 	private readonly Rect2 _backBtnRect = new Rect2(18f, 18f, 56f, 52f);
-	private readonly Rect2 _twoPlayerBackBtnRect = new Rect2(14f, 614f, 52f, 52f);
+	private readonly Rect2 _twoPlayerBackBtnRect = new Rect2(28f, 614f, 52f, 52f);
 	private readonly Rect2 _playerCountryBtnRect = new Rect2(506f, 16f, 196f, 56f);
 	private readonly Rect2 _prevLevelBtnRect = new Rect2(36f, 766f, 64f, 118f);
 	private readonly Rect2 _nextLevelBtnRect = new Rect2(620f, 766f, 64f, 118f);
@@ -1031,6 +1031,12 @@ public partial class GameUiOverlay : Control
 
 	private void DrawInMatchHud()
 	{
+		if (_isTwoPlayersMatch)
+		{
+			DrawTwoPlayersLateralHud();
+			return;
+		}
+
 		Font font = ThemeDB.FallbackFont;
 		DrawBackArrowButton(ActiveBackButtonRect, _pressedTargetId == 6);
 
@@ -1039,16 +1045,8 @@ public partial class GameUiOverlay : Control
 
 		Rect2 rightBadge = new Rect2(628f, 18f, 74f, 52f);
 		ArcadeGuiDraw.DrawTexturedDarkPanel(this, rightBadge, false);
-		if (_isTwoPlayersMatch)
-		{
-			DrawString(font, new Vector2(rightBadge.Position.X, rightBadge.Position.Y + 20f), "MODO", HorizontalAlignment.Center, rightBadge.Size.X, 10, ArcadeGuiDraw.AmberSubText);
-			DrawString(font, new Vector2(rightBadge.Position.X, rightBadge.Position.Y + 41f), "1v1", HorizontalAlignment.Center, rightBadge.Size.X, 17, ArcadeGuiDraw.GoldBright);
-		}
-		else
-		{
-			DrawString(font, new Vector2(rightBadge.Position.X, rightBadge.Position.Y + 20f), "NIVEL", HorizontalAlignment.Center, rightBadge.Size.X, 10, ArcadeGuiDraw.AmberSubText);
-			DrawString(font, new Vector2(rightBadge.Position.X, rightBadge.Position.Y + 41f), $"{_activeMatchLevel}", HorizontalAlignment.Center, rightBadge.Size.X, 17, ArcadeGuiDraw.GoldBright);
-		}
+		DrawString(font, new Vector2(rightBadge.Position.X, rightBadge.Position.Y + 20f), "NIVEL", HorizontalAlignment.Center, rightBadge.Size.X, 10, ArcadeGuiDraw.AmberSubText);
+		DrawString(font, new Vector2(rightBadge.Position.X, rightBadge.Position.Y + 41f), $"{_activeMatchLevel}", HorizontalAlignment.Center, rightBadge.Size.X, 17, ArcadeGuiDraw.GoldBright);
 
 		Rect2 gamesBox = new Rect2(452f, 18f, 70f, 58f);
 		DrawRect(gamesBox, new Color("0F172A", 0.42f));
@@ -1058,56 +1056,137 @@ public partial class GameUiOverlay : Control
 
 		DrawLine(new Vector2(118f, 47f), new Vector2(602f, 47f), new Color("47628C", 0.65f), 1.4f);
 
-		string topLabel = _isTwoPlayersMatch ? $"J2 · {_opponentCountry.Name.ToUpper()}" : _opponentCountry.Name.ToUpper();
-		string botLabel = _isTwoPlayersMatch ? $"J1 · {_playerCountry.Name.ToUpper()}" : _playerCountry.Name.ToUpper();
-
-		DrawScoreboardRow(17f, _opponentCountry, topLabel, _scorer.CurrentServer == CourtSide.Top, _scorer.OpponentGamesWon, _scorer.GetPointLabel(CourtSide.Top), false);
-		DrawScoreboardRow(49f, _playerCountry, botLabel, _scorer.CurrentServer == CourtSide.Bottom, _scorer.PlayerGamesWon, _scorer.GetPointLabel(CourtSide.Bottom), true);
+		DrawScoreboardRow(17f, _opponentCountry, _opponentCountry.Name.ToUpper(), _scorer.CurrentServer == CourtSide.Top, _scorer.OpponentGamesWon, _scorer.GetPointLabel(CourtSide.Top), false);
+		DrawScoreboardRow(49f, _playerCountry, _playerCountry.Name.ToUpper(), _scorer.CurrentServer == CourtSide.Bottom, _scorer.PlayerGamesWon, _scorer.GetPointLabel(CourtSide.Bottom), true);
 
 		if (_screen == UiScreen.InMatch)
 		{
 			if (_isPlayerServeIntro)
 			{
-				bool topIntro = _isTwoPlayersMatch && _waitingServeSide == CourtSide.Top;
-				float hintY = topIntro ? 94f : (_isTwoPlayersMatch ? 1192f : 1140f);
-				string introTxt = _isTwoPlayersMatch
-					? (topIntro ? "PREPÁRATE · SAQUE JUGADOR 2" : "PREPÁRATE · SAQUE JUGADOR 1")
-					: "PREPÁRATE · TU SAQUE";
-
-				Rect2 prepHint = new Rect2(140f, hintY, 440f, 44f);
+				Rect2 prepHint = new Rect2(140f, 1140f, 440f, 44f);
 				ArcadeGuiDraw.DrawTexturedDarkPanel(this, prepHint, false);
-				DrawString(font, new Vector2(prepHint.Position.X, prepHint.Position.Y + 28f), introTxt, HorizontalAlignment.Center, prepHint.Size.X, 15, ArcadeGuiDraw.CreamText);
+				DrawString(font, new Vector2(prepHint.Position.X, prepHint.Position.Y + 28f), "PREPÁRATE · TU SAQUE", HorizontalAlignment.Center, prepHint.Size.X, 15, ArcadeGuiDraw.CreamText);
 			}
 			else if (_isWaitingPlayerServe)
 			{
-				bool topServe = _isTwoPlayersMatch && _waitingServeSide == CourtSide.Top;
-				float hintY = topServe ? 94f : (_isTwoPlayersMatch ? 1192f : 1140f);
-
-				string sideTxt;
-				if (topServe)
-				{
-					sideTxt = _scorer.IsRightServiceCourt
-						? "SAQUE J2 · DESLIZA ABAJO AL CUADRO DERECHO"
-						: "SAQUE J2 · DESLIZA ABAJO AL CUADRO IZQUIERDO";
-				}
-				else
-				{
-					string prefix = _isTwoPlayersMatch ? "SAQUE J1 · " : "";
-					sideTxt = _scorer.IsRightServiceCourt
-						? prefix + "DESLIZA EN DIAGONAL AL CUADRO IZQUIERDO"
-						: prefix + "DESLIZA EN DIAGONAL AL CUADRO DERECHO";
-				}
-
+				string sideTxt = _scorer.IsRightServiceCourt
+					? "DESLIZA EN DIAGONAL AL CUADRO IZQUIERDO"
+					: "DESLIZA EN DIAGONAL AL CUADRO DERECHO";
 				if (_scorer.ServeFaultCount == 1)
 				{
 					sideTxt = "2º SAQUE · " + sideTxt;
 				}
 
-				Rect2 serveHint = new Rect2(70f, hintY, 580f, 44f);
+				Rect2 serveHint = new Rect2(70f, 1140f, 580f, 44f);
 				ArcadeGuiDraw.DrawTexturedDarkPanel(this, serveHint, false);
 				DrawString(font, new Vector2(serveHint.Position.X, serveHint.Position.Y + 28f), sideTxt, HorizontalAlignment.Center, serveHint.Size.X, 13, ArcadeGuiDraw.GoldBright);
 			}
 		}
+	}
+
+	private void DrawTwoPlayersLateralHud()
+	{
+		Font font = ThemeDB.FallbackFont;
+		DrawCloseCrossButton(_twoPlayerBackBtnRect, _pressedTargetId == 6);
+
+		DrawSetTransform(new Vector2(666f, 640f), -Mathf.Pi * 0.5f, Vector2.One);
+
+		Rect2 boardRect = new Rect2(-248f, -42f, 496f, 84f);
+		ArcadeGuiDraw.DrawTexturedDarkPanel(this, boardRect, false);
+		DrawLine(new Vector2(0f, -32f), new Vector2(0f, 32f), new Color("47628C", 0.75f), 2f);
+
+		GameThemes.DrawMiniFlag(this, new Rect2(-234f, -20f, 32f, 21f), _playerCountry);
+		DrawString(font, new Vector2(-194f, -4f), $"J1 · {_playerCountry.ShortCode}", HorizontalAlignment.Left, 82f, 15, ArcadeGuiDraw.GoldBright);
+		DrawLateralGameDots(-222f, 19f, 18f, _scorer.PlayerGamesWon);
+		if (_scorer.CurrentServer == CourtSide.Bottom)
+		{
+			DrawCircle(new Vector2(-180f, 19f), 4.5f, ArcadeGuiDraw.GoldBright, true, -1f, true);
+			if (_scorer.ServeFaultCount == 1)
+			{
+				DrawString(font, new Vector2(-170f, 24f), "2º", HorizontalAlignment.Left, 28f, 12, ArcadeGuiDraw.OrangeBright);
+			}
+		}
+
+		ArcadeGuiDraw.DrawCasualPill(this, new Rect2(-106f, -26f, 42f, 52f), new Color("0F172A", 0.55f), new Color("47628C"), 10f, 1.5f);
+		DrawString(font, new Vector2(-106f, 8f), _scorer.PlayerGamesWon.ToString(), HorizontalAlignment.Center, 42f, 21, ArcadeGuiDraw.CreamText);
+
+		ArcadeGuiDraw.DrawCasualPill(this, new Rect2(-58f, -28f, 50f, 56f), ArcadeGuiDraw.GoldPrimary, ArcadeGuiDraw.GoldBright, 12f, 2f);
+		DrawString(font, new Vector2(-58f, 8f), _scorer.GetPointLabel(CourtSide.Bottom), HorizontalAlignment.Center, 50f, 21, ArcadeGuiDraw.BronzeShadow);
+
+		ArcadeGuiDraw.DrawCasualPill(this, new Rect2(8f, -28f, 50f, 56f), ArcadeGuiDraw.GoldPrimary, ArcadeGuiDraw.GoldBright, 12f, 2f);
+		DrawString(font, new Vector2(8f, 8f), _scorer.GetPointLabel(CourtSide.Top), HorizontalAlignment.Center, 50f, 21, ArcadeGuiDraw.BronzeShadow);
+
+		ArcadeGuiDraw.DrawCasualPill(this, new Rect2(64f, -26f, 42f, 52f), new Color("0F172A", 0.55f), new Color("47628C"), 10f, 1.5f);
+		DrawString(font, new Vector2(64f, 8f), _scorer.OpponentGamesWon.ToString(), HorizontalAlignment.Center, 42f, 21, ArcadeGuiDraw.CreamText);
+
+		DrawString(font, new Vector2(112f, -4f), $"J2 · {_opponentCountry.ShortCode}", HorizontalAlignment.Right, 82f, 15, ArcadeGuiDraw.OrangeBright);
+		GameThemes.DrawMiniFlag(this, new Rect2(202f, -20f, 32f, 21f), _opponentCountry);
+		DrawLateralGameDots(204f, 19f, 18f, _scorer.OpponentGamesWon);
+		if (_scorer.CurrentServer == CourtSide.Top)
+		{
+			DrawCircle(new Vector2(180f, 19f), 4.5f, ArcadeGuiDraw.GoldBright, true, -1f, true);
+			if (_scorer.ServeFaultCount == 1)
+			{
+				DrawString(font, new Vector2(146f, 24f), "2º", HorizontalAlignment.Left, 28f, 12, ArcadeGuiDraw.OrangeBright);
+			}
+		}
+
+		DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+
+		if (_screen == UiScreen.InMatch && (_isPlayerServeIntro || _isWaitingPlayerServe))
+		{
+			bool topServe = _waitingServeSide == CourtSide.Top;
+			Vector2 pillCenter = new Vector2(54f, topServe ? 388f : 892f);
+			string playerTag = topServe ? "J2" : "J1";
+			string promptText;
+			Color promptColor;
+
+			if (_isPlayerServeIntro)
+			{
+				promptText = $"PREPÁRATE · SAQUE {playerTag}";
+				promptColor = ArcadeGuiDraw.CreamText;
+			}
+			else if (_scorer.ServeFaultCount == 1)
+			{
+				promptText = $"2º SAQUE {playerTag} · AL CUADRO AMARILLO";
+				promptColor = ArcadeGuiDraw.OrangeBright;
+			}
+			else
+			{
+				promptText = $"SAQUE {playerTag} · CRUZA AL CUADRO AMARILLO";
+				promptColor = ArcadeGuiDraw.GoldBright;
+			}
+
+			DrawSetTransform(pillCenter, Mathf.Pi * 0.5f, Vector2.One);
+			ArcadeGuiDraw.DrawCasualPill(this, new Rect2(-190f, -24f, 380f, 48f), new Color("19253A", 0.94f), ArcadeGuiDraw.GoldBright, 14f, 2f);
+			DrawString(font, new Vector2(-180f, 6f), promptText, HorizontalAlignment.Center, 360f, 14, promptColor);
+			DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+		}
+	}
+
+	private void DrawLateralGameDots(float firstX, float y, float stepX, int gamesWon)
+	{
+		for (int g = 0; g < PadelMatchScorer.GamesToWinMatch; g++)
+		{
+			Vector2 center = new Vector2(firstX + g * stepX, y);
+			if (g < gamesWon)
+			{
+				DrawCircle(center, 5f, ArcadeGuiDraw.GoldBright, true, -1f, true);
+			}
+			else
+			{
+				DrawCircle(center, 5f, new Color("94A3B8", 0.45f), false, 1.4f, true);
+			}
+		}
+	}
+
+	private void DrawCloseCrossButton(Rect2 rect, bool pressed)
+	{
+		float off = pressed ? 4f : 0f;
+		ArcadeGuiDraw.DrawTexturedDarkPanel(this, rect, pressed);
+		Vector2 c = rect.Position + rect.Size * 0.5f + new Vector2(0f, off);
+		DrawLine(c + new Vector2(-7f, -7f), c + new Vector2(7f, 7f), ArcadeGuiDraw.GoldBright, 3f, true);
+		DrawLine(c + new Vector2(-7f, 7f), c + new Vector2(7f, -7f), ArcadeGuiDraw.GoldBright, 3f, true);
 	}
 
 	private void DrawScoreboardRow(float rowY, CountryTheme country, string labelText, bool isServing, int gamesWon, string pointsLabel, bool isPlayerRow)

@@ -229,6 +229,7 @@ public partial class Main : Node2D
 		_bot.ApplyCountryProfile(_opponentCountry);
 		_bot.IsActive = true;
 		_ball.ShowTopHighBallHalo = false;
+		_effects.IsTwoPlayersMode = false;
 
 		_scorer.ResetMatch(CourtSide.Bottom);
 
@@ -274,6 +275,7 @@ public partial class Main : Node2D
 		_playerTop.IsActive = true;
 		_bot.IsActive = false;
 		_ball.ShowTopHighBallHalo = true;
+		_effects.IsTwoPlayersMode = true;
 
 		CourtSide startingServer = _twoPlayersNextServer;
 		_twoPlayersNextServer = startingServer == CourtSide.Bottom ? CourtSide.Top : CourtSide.Bottom;
@@ -281,7 +283,7 @@ public partial class Main : Node2D
 
 		SetMatchNodesVisible(true);
 
-		Rect2 neutralBackIgnore = new Rect2(8f, 606f, 68f, 68f);
+		Rect2 neutralBackIgnore = new Rect2(16f, 602f, 76f, 76f);
 		_touchInput.ControlledSide = CourtSide.Bottom;
 		_touchInput.SplitScreenMode = true;
 		_touchInput.EnableKeyboardFallback = false;
