@@ -43,7 +43,9 @@ public partial class PadelBall : Node2D
 	public bool IsLiveRally { get; private set; }
 	public bool HasExitedOutWinner { get; private set; }
 	public bool IsWaitingPlayerServe { get; private set; }
+	public CourtSide WaitingServeSide { get; private set; } = CourtSide.Bottom;
 	public bool IsServeShot { get; private set; }
+	public bool ShowTopHighBallHalo { get; set; }
 
 	public event Action<WallHitInfo>? WallHit;
 	public event Action<BounceInfo>? GroundBounced;
@@ -69,7 +71,7 @@ public partial class PadelBall : Node2D
 		QueueRedraw();
 	}
 
-	public void StartPlayerServeToss(Vector2 positionMeters)
+	public void StartPlayerServeToss(Vector2 positionMeters, CourtSide serverSide = CourtSide.Bottom)
 	{
 		PositionMeters = positionMeters;
 		HeightZ = 0.95f;
@@ -77,7 +79,8 @@ public partial class PadelBall : Node2D
 		VelocityZ = 0f;
 		ActiveShotType = ShotType.Flat;
 		VisualShotType = ShotType.Flat;
-		LastHitterSide = CourtSide.Top;
+		WaitingServeSide = serverSide;
+		LastHitterSide = serverSide == CourtSide.Bottom ? CourtSide.Top : CourtSide.Bottom;
 		BouncesInTargetSide = 0;
 		IsLiveRally = false;
 		HasExitedOutWinner = false;
@@ -497,7 +500,10 @@ public partial class PadelBall : Node2D
 
 		Vector2 ballPos = GetBallVisualScreenPos();
 
-		if (IsLiveRally && TargetSide == CourtSide.Bottom && PositionMeters.Y > -0.5f && HeightZ >= 1.55f)
+		bool showHighHalo = IsLiveRally && HeightZ >= 1.55f &&
+			((TargetSide == CourtSide.Bottom && PositionMeters.Y > -0.5f)
+			|| (ShowTopHighBallHalo && TargetSide == CourtSide.Top && PositionMeters.Y < 0.5f));
+		if (showHighHalo)
 		{
 			float pulseRadius = ballRadius + 5.5f + Mathf.Sin(_haloPulse) * 2.0f;
 			DrawCircle(ballPos, pulseRadius, HighBallHaloColor, false, 2.2f, true);

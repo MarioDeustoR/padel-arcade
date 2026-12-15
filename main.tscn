@@ -21,6 +21,9 @@ script = ExtResource("2_court")
 [node name="Bot" type="Node2D" parent="."]
 script = ExtResource("3_bot")
 
+[node name="PlayerTop" type="Node2D" parent="."]
+script = ExtResource("4_player")
+
 [node name="Player" type="Node2D" parent="."]
 script = ExtResource("4_player")
 
@@ -31,6 +34,9 @@ script = ExtResource("5_ball")
 script = ExtResource("6_effects")
 
 [node name="TouchInput" type="Node" parent="."]
+script = ExtResource("7_input")
+
+[node name="TouchInputTop" type="Node" parent="."]
 script = ExtResource("7_input")
 
 [node name="UiLayer" type="CanvasLayer" parent="."]

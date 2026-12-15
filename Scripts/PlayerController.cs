@@ -11,6 +11,8 @@ public partial class PlayerController : Node2D
 
 	private static readonly Color ReachFillColor = new Color("38BDF8", 0.05f);
 	private static readonly Color ReachRingColor = new Color("7DD3FC", 0.22f);
+	private static readonly Color TopReachFillColor = new Color("FB923C", 0.05f);
+	private static readonly Color TopReachRingColor = new Color("FDBA74", 0.24f);
 	private static readonly Color ArmedRingColor = new Color("FDE047", 0.45f);
 
 	private PadelBall? _ball;
@@ -26,14 +28,18 @@ public partial class PlayerController : Node2D
 	private float _lateralLean;
 	private float _expectedServeBoxSignX = -1f;
 
+	public bool IsActive { get; set; } = true;
+	public CourtSide Side { get; private set; } = CourtSide.Bottom;
 	public Vector2 PositionMeters { get; private set; } = new Vector2(0f, 7.6f);
 
 	public event Action<ShotType, Vector2>? ShotHit;
 
-	public void Setup(PadelBall ball, TouchInputController touchInput)
+	public void Setup(PadelBall ball, TouchInputController touchInput, CourtSide side = CourtSide.Bottom)
 	{
 		_ball = ball;
 		_touchInput = touchInput;
+		Side = side;
+		PositionMeters = new Vector2(0f, side == CourtSide.Bottom ? 7.6f : -7.6f);
 	}
 
 	public void SetStyle(CharacterStyle style)
@@ -61,21 +67,23 @@ public partial class PlayerController : Node2D
 
 	public void ResetPosition()
 	{
-		SetPositionMeters(new Vector2(0f, 7.6f));
+		SetPositionMeters(new Vector2(0f, Side == CourtSide.Bottom ? 7.6f : -7.6f));
 		_stridePhase = 0f;
 	}
 
 	public override void _PhysicsProcess(double delta)
 	{
-		if (_ball == null || _touchInput == null)
+		if (!IsActive || _ball == null || _touchInput == null)
 		{
 			return;
 		}
 
 		float dt = (float)delta;
 		double now = Time.GetTicksMsec() / 1000.0;
-		bool isBallIncoming = (_ball.IsLiveRally && !_ball.HasExitedOutWinner && _ball.LastHitterSide == CourtSide.Top)
-			|| _ball.IsWaitingPlayerServe;
+		CourtSide opponentSide = Side == CourtSide.Bottom ? CourtSide.Top : CourtSide.Bottom;
+		float forwardSignY = Side == CourtSide.Bottom ? -1f : 1f;
+		bool isBallIncoming = (_ball.IsLiveRally && !_ball.HasExitedOutWinner && _ball.LastHitterSide == opponentSide)
+			|| (_ball.IsWaitingPlayerServe && _ball.WaitingServeSide == Side);
 
 		if (isBallIncoming && !_wasBallIncoming)
 		{
@@ -88,9 +96,11 @@ public partial class PlayerController : Node2D
 		Vector2 dragDelta = _touchInput.ConsumeDragDeltaMeters();
 		PositionMeters += dragDelta;
 
+		float minY = Side == CourtSide.Bottom ? 0.85f : -9.65f;
+		float maxY = Side == CourtSide.Bottom ? 9.65f : -0.85f;
 		PositionMeters = new Vector2(
 			Mathf.Clamp(PositionMeters.X, -4.65f, 4.65f),
-			Mathf.Clamp(PositionMeters.Y, 0.85f, 9.65f)
+			Mathf.Clamp(PositionMeters.Y, minY, maxY)
 		);
 
 		Vector2 moved = PositionMeters - prevPos;
@@ -103,7 +113,7 @@ public partial class PlayerController : Node2D
 
 		float speed = moveDist / safeDt;
 		_strideBlend = Mathf.MoveToward(_strideBlend, speed > 0.25f ? 1f : 0f, dt * 10f);
-		_lateralLean = Mathf.Lerp(_lateralLean, Mathf.Clamp(moved.X / safeDt * 0.14f, -1f, 1f), dt * 14f);
+		_lateralLean = Mathf.Lerp(_lateralLean, Mathf.Clamp(moved.X * (-forwardSignY) / safeDt * 0.14f, -1f, 1f), dt * 14f);
 
 		TryExecuteShot(now);
 		_isSwipeArmed = isBallIncoming && _touchInput.HasBufferedSwipeAfter(now, _ballIncomingSinceSec);
@@ -128,7 +138,10 @@ public partial class PlayerController : Node2D
 			return;
 		}
 
-		if (_ball.IsWaitingPlayerServe)
+		CourtSide opponentSide = Side == CourtSide.Bottom ? CourtSide.Top : CourtSide.Bottom;
+		float forwardSignY = Side == CourtSide.Bottom ? -1f : 1f;
+
+		if (_ball.IsWaitingPlayerServe && _ball.WaitingServeSide == Side)
 		{
 			if (PositionMeters.DistanceTo(_ball.PositionMeters) > 2.60f)
 			{
@@ -137,19 +150,20 @@ public partial class PlayerController : Node2D
 
 			SwipeIntent serveSwipe = _touchInput.ConsumeBufferedSwipe();
 			float serveTargetX = Mathf.Clamp(PositionMeters.X + serveSwipe.AimX * 6.0f, -4.6f, 4.6f);
-			float serveTargetY = Mathf.Lerp(-4.4f, -6.4f, serveSwipe.Power);
+			float serveTargetY = forwardSignY * Mathf.Lerp(4.4f, 6.4f, serveSwipe.Power);
 
-			_ball.LaunchServeTowards(new Vector2(serveTargetX, serveTargetY), 0.88f, CourtSide.Bottom, _expectedServeBoxSignX);
+			_ball.LaunchServeTowards(new Vector2(serveTargetX, serveTargetY), 0.88f, Side, _expectedServeBoxSignX);
 			_swingTimer = SwingDuration;
 			_accentColor = GetAccentForShot(ShotType.Flat);
 			ShotHit?.Invoke(ShotType.Flat, _ball.PositionMeters);
 			return;
 		}
 
+		bool onMySide = Side == CourtSide.Bottom ? _ball.PositionMeters.Y > -0.15f : _ball.PositionMeters.Y < 0.15f;
 		bool canReach = _ball.IsLiveRally
 			&& !_ball.HasExitedOutWinner
-			&& _ball.LastHitterSide == CourtSide.Top
-			&& _ball.PositionMeters.Y > -0.15f
+			&& _ball.LastHitterSide == opponentSide
+			&& onMySide
 			&& _ball.HeightZ <= MaxHitHeightZ
 			&& PositionMeters.DistanceTo(_ball.PositionMeters) <= HitReachMeters;
 
@@ -173,14 +187,14 @@ public partial class PlayerController : Node2D
 					? (PositionMeters.X >= 0f ? -0.78f : 0.78f)
 					: swipe.AimX;
 				targetX = Mathf.Clamp(aim * 4.35f, -4.65f, 4.65f);
-				targetY = -5.4f;
+				targetY = forwardSignY * 5.4f;
 				flightTime = 0.42f;
 			}
 			else
 			{
 				shot = ShotType.Bandeja;
 				targetX = Mathf.Clamp(swipe.AimX * 3.9f, -4.2f, 4.2f);
-				targetY = -8.1f;
+				targetY = forwardSignY * 8.1f;
 				flightTime = 0.68f;
 			}
 		}
@@ -188,25 +202,25 @@ public partial class PlayerController : Node2D
 		{
 			shot = ShotType.Lob;
 			targetX = Mathf.Clamp(swipe.AimX * 3.5f, -3.9f, 3.9f);
-			targetY = -8.6f;
+			targetY = forwardSignY * 8.6f;
 			flightTime = 1.72f;
 		}
-		else if (PositionMeters.Y < 4.1f)
+		else if (Mathf.Abs(PositionMeters.Y) < 4.1f)
 		{
 			shot = ShotType.Volley;
 			targetX = Mathf.Clamp(swipe.AimX * 4.1f, -4.4f, 4.4f);
-			targetY = -6.2f;
+			targetY = forwardSignY * 6.2f;
 			flightTime = 0.56f;
 		}
 		else
 		{
 			shot = ShotType.Flat;
 			targetX = Mathf.Clamp(swipe.AimX * 3.8f, -4.2f, 4.2f);
-			targetY = -7.8f;
+			targetY = forwardSignY * 7.8f;
 			flightTime = Mathf.Lerp(0.84f, 0.68f, swipe.Power);
 		}
 
-		_ball.LaunchTowards(new Vector2(targetX, targetY), flightTime, shot, CourtSide.Bottom);
+		_ball.LaunchTowards(new Vector2(targetX, targetY), flightTime, shot, Side);
 		_swingTimer = SwingDuration;
 		_accentColor = GetAccentForShot(shot);
 		ShotHit?.Invoke(shot, _ball.PositionMeters);
@@ -228,15 +242,17 @@ public partial class PlayerController : Node2D
 	{
 		Vector2 screenPos = CourtConfig.MetersToScreen(PositionMeters);
 		float reachPx = HitReachMeters * CourtConfig.PixelsPerMeter;
+		Color fillCol = Side == CourtSide.Bottom ? ReachFillColor : TopReachFillColor;
+		Color ringCol = Side == CourtSide.Bottom ? ReachRingColor : TopReachRingColor;
 
-		DrawCircle(screenPos, reachPx, ReachFillColor, true, -1f, true);
-		DrawCircle(screenPos, reachPx, _isSwipeArmed ? ArmedRingColor : ReachRingColor, false, _isSwipeArmed ? 2.4f : 1.5f, true);
+		DrawCircle(screenPos, reachPx, fillCol, true, -1f, true);
+		DrawCircle(screenPos, reachPx, _isSwipeArmed ? ArmedRingColor : ringCol, false, _isSwipeArmed ? 2.4f : 1.5f, true);
 
 		float swingProgress = 1f - (_swingTimer / SwingDuration);
 		CharacterDrawer.DrawCharacter(
 			this,
 			screenPos,
-			-1f,
+			Side == CourtSide.Bottom ? -1f : 1f,
 			_style,
 			_stridePhase,
 			_strideBlend,

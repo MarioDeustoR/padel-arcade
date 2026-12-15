@@ -37,6 +37,7 @@ public partial class TouchInputController : Node
 	private const float MinFastSwipeUpPx = 10f;
 	private const float FastSwipeSpeedPx = 380f;
 	private const float DragSensitivity = 1.45f;
+	private const float KeyboardMoveSpeedMeters = 4.8f;
 
 	private readonly List<TouchSample> _samples = new List<TouchSample>(24);
 	private int _activeFingerIndex = -1;
@@ -44,10 +45,60 @@ public partial class TouchInputController : Node
 	private Vector2 _accumulatedDragPixels;
 	private bool _hasBufferedSwipe;
 	private SwipeIntent _bufferedSwipe;
+	private bool _wasSpaceDown;
+	private bool _wasLobKeyDown;
 
 	public bool InputEnabled { get; set; } = true;
 	public bool IsServeMode { get; set; }
+	public CourtSide ControlledSide { get; set; } = CourtSide.Bottom;
+	public bool SplitScreenMode { get; set; }
+	public bool EnableKeyboardFallback { get; set; }
 	public Rect2 IgnoredTopButtonRect { get; set; } = new Rect2(0f, 0f, 88f, 78f);
+
+	private float ForwardSignY => ControlledSide == CourtSide.Bottom ? -1f : 1f;
+
+	public override void _PhysicsProcess(double delta)
+	{
+		if (!InputEnabled || !EnableKeyboardFallback)
+		{
+			_wasSpaceDown = false;
+			_wasLobKeyDown = false;
+			return;
+		}
+
+		float dt = (float)delta;
+		float mx = (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right) ? 1f : 0f)
+			- (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left) ? 1f : 0f);
+		float my = (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down) ? 1f : 0f)
+			- (Input.IsKeyPressed(Key.W) || Input.IsKeyPressed(Key.Up) ? 1f : 0f);
+
+		if (mx != 0f || my != 0f)
+		{
+			Vector2 moveDir = new Vector2(mx, my).Normalized();
+			float pxPerMeter = CourtConfig.PixelsPerMeter / DragSensitivity;
+			_accumulatedDragPixels += moveDir * (KeyboardMoveSpeedMeters * dt * pxPerMeter);
+		}
+
+		double now = Time.GetTicksMsec() / 1000.0;
+		bool spaceDown = Input.IsKeyPressed(Key.Space);
+		bool lobDown = Input.IsKeyPressed(Key.Shift) || Input.IsKeyPressed(Key.E);
+
+		if (spaceDown && !_wasSpaceDown)
+		{
+			float kbAimX = Mathf.Clamp(mx * 0.80f, -1.15f, 1.15f);
+			_bufferedSwipe = new SwipeIntent(kbAimX, 0.72f, false, now);
+			_hasBufferedSwipe = true;
+		}
+		else if (lobDown && !_wasLobKeyDown && !IsServeMode)
+		{
+			float kbAimX = Mathf.Clamp(mx * 0.80f, -1.15f, 1.15f);
+			_bufferedSwipe = new SwipeIntent(kbAimX, 0.45f, true, now);
+			_hasBufferedSwipe = true;
+		}
+
+		_wasSpaceDown = spaceDown;
+		_wasLobKeyDown = lobDown;
+	}
 
 	public override void _Input(InputEvent @event)
 	{
@@ -77,6 +128,17 @@ public partial class TouchInputController : Node
 				return;
 			}
 
+			if (SplitScreenMode)
+			{
+				bool isMyHalf = ControlledSide == CourtSide.Bottom
+					? touch.Position.Y >= 640f
+					: touch.Position.Y < 640f;
+				if (!isMyHalf)
+				{
+					return;
+				}
+			}
+
 			if (_activeFingerIndex == -1)
 			{
 				_activeFingerIndex = touch.Index;
@@ -92,9 +154,10 @@ public partial class TouchInputController : Node
 				Vector2 recentDelta = touch.Position - anchor.Pos;
 				double elapsed = Math.Max(now - anchor.TimeSec, 0.03);
 
-				float relMinUp = IsServeMode ? 24f : 16f;
+				float relMinForward = IsServeMode ? 24f : 16f;
 				float relMinDist = IsServeMode ? 38f : 22f;
-				if (recentDelta.Y < -relMinUp && recentDelta.Length() >= relMinDist)
+				float forwardPx = recentDelta.Y * ForwardSignY;
+				if (forwardPx > relMinForward && recentDelta.Length() >= relMinDist)
 				{
 					float recentSpeed = recentDelta.Length() / (float)elapsed;
 					if (!IsServeMode && recentSpeed < 520f)
@@ -130,10 +193,10 @@ public partial class TouchInputController : Node
 		_accumulatedDragPixels += drag.Relative;
 
 		float minDist = IsServeMode ? 38f : MinFastSwipeDistPx;
-		float minUp = IsServeMode ? 22f : MinFastSwipeUpPx;
+		float minForward = IsServeMode ? 22f : MinFastSwipeUpPx;
 		float minSpeed = IsServeMode ? 460f : FastSwipeSpeedPx;
 
-		if (TryGetWindowGesture(now, FastWindowSec, minDist, minUp, 0.015, out Vector2 fastDelta, out float fastSpeed)
+		if (TryGetWindowGesture(now, FastWindowSec, minDist, minForward, 0.015, out Vector2 fastDelta, out float fastSpeed)
 			&& fastSpeed >= minSpeed)
 		{
 			_lastFastSwipeTime = now;
@@ -143,7 +206,7 @@ public partial class TouchInputController : Node
 			&& TryGetWindowGesture(now, LobWindowSec, 30f, 30f, 0.04, out Vector2 lobDelta, out float lobSpeed)
 			&& lobSpeed >= 210f
 			&& lobSpeed < FastSwipeSpeedPx
-			&& Mathf.Abs(lobDelta.X) <= -lobDelta.Y * 1.15f)
+			&& Mathf.Abs(lobDelta.X) <= (lobDelta.Y * ForwardSignY) * 1.15f)
 		{
 			RegisterSwipe(lobDelta, lobSpeed, true, now);
 		}
@@ -175,7 +238,7 @@ public partial class TouchInputController : Node
 		return anchor;
 	}
 
-	private bool TryGetWindowGesture(double now, double windowSec, float minDistPx, float minUpPx, double minElapsedSec, out Vector2 delta, out float speed)
+	private bool TryGetWindowGesture(double now, double windowSec, float minDistPx, float minForwardPx, double minElapsedSec, out Vector2 delta, out float speed)
 	{
 		delta = Vector2.Zero;
 		speed = 0f;
@@ -194,7 +257,8 @@ public partial class TouchInputController : Node
 		}
 
 		delta = latest.Pos - anchor.Pos;
-		if (delta.Y >= -minUpPx || delta.Length() < minDistPx)
+		float forwardPx = delta.Y * ForwardSignY;
+		if (forwardPx <= minForwardPx || delta.Length() < minDistPx)
 		{
 			return false;
 		}
@@ -205,7 +269,8 @@ public partial class TouchInputController : Node
 
 	private void RegisterSwipe(Vector2 delta, float speed, bool isLob, double now)
 	{
-		float aimX = Mathf.Clamp(delta.X / Mathf.Max(-delta.Y, 18f), -1.15f, 1.15f);
+		float forwardPx = Mathf.Max(delta.Y * ForwardSignY, 18f);
+		float aimX = Mathf.Clamp(delta.X / forwardPx, -1.15f, 1.15f);
 		float power = isLob ? 0.45f : Mathf.Clamp((speed - FastSwipeSpeedPx) / 1100f, 0.35f, 1.0f);
 		_bufferedSwipe = new SwipeIntent(aimX, power, isLob, now);
 		_hasBufferedSwipe = true;
@@ -248,5 +313,7 @@ public partial class TouchInputController : Node
 		_activeFingerIndex = -1;
 		_samples.Clear();
 		_lastFastSwipeTime = -10.0;
+		_wasSpaceDown = false;
+		_wasLobKeyDown = false;
 	}
 }

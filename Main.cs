@@ -11,22 +11,32 @@ public partial class Main : Node2D
 		MatchEnded
 	}
 
+	private enum MatchMode
+	{
+		Campaign,
+		TwoPlayers
+	}
+
 	private Camera2D _camera = null!;
 	private PadelCourt _court = null!;
 	private BotController _bot = null!;
 	private PlayerController _player = null!;
+	private PlayerController _playerTop = null!;
 	private PadelBall _ball = null!;
 	private ImpactEffects _effects = null!;
 	private TouchInputController _touchInput = null!;
+	private TouchInputController _touchInputTop = null!;
 	private GameUiOverlay _ui = null!;
 
 	private readonly CampaignProgress _progress = new CampaignProgress();
 	private readonly PadelMatchScorer _scorer = new PadelMatchScorer();
 
 	private GameState _state = GameState.Menu;
+	private MatchMode _matchMode = MatchMode.Campaign;
 	private CountryTheme _playerCountry = GameThemes.GetCountryById("esp");
 	private CountryTheme _opponentCountry = GameThemes.GetCountryByLevel(1);
 	private int _activeLevel = 1;
+	private CourtSide _twoPlayersNextServer = CourtSide.Bottom;
 
 	private float _shakeTrauma;
 	private float _botServeDelayTimer;
@@ -34,6 +44,7 @@ public partial class Main : Node2D
 	private float _playerServeIntroTimer;
 	private bool _waitingPlayerServeIntro;
 	private Vector2 _pendingPlayerServePos;
+	private CourtSide _pendingPlayerServeSide = CourtSide.Bottom;
 	private float _nextPointDelayTimer;
 	private bool _waitingNextPoint;
 	private float _matchOverDelayTimer;
@@ -49,24 +60,30 @@ public partial class Main : Node2D
 		_court = GetNode<PadelCourt>("Court");
 		_bot = GetNode<BotController>("Bot");
 		_player = GetNode<PlayerController>("Player");
+		_playerTop = GetNode<PlayerController>("PlayerTop");
 		_ball = GetNode<PadelBall>("Ball");
 		_effects = GetNode<ImpactEffects>("Effects");
 		_touchInput = GetNode<TouchInputController>("TouchInput");
+		_touchInputTop = GetNode<TouchInputController>("TouchInputTop");
 		_ui = GetNode<GameUiOverlay>("UiLayer/UiOverlay");
 
 		_ui.Setup(_progress, _scorer);
 
-		_player.Setup(_ball, _touchInput);
+		_player.Setup(_ball, _touchInput, CourtSide.Bottom);
+		_playerTop.Setup(_ball, _touchInputTop, CourtSide.Top);
 		_bot.Setup(_ball);
 
 		_ball.GroundBounced += OnBallGroundBounced;
 		_ball.WallHit += OnBallWallHit;
 		_ball.RallyEnded += OnRallyEnded;
 		_player.ShotHit += OnPlayerShotHit;
+		_playerTop.ShotHit += OnTopPlayerShotHit;
 		_bot.ShotHit += OnBotShotHit;
 
 		_ui.StartCampaignLevelRequested += StartCampaignLevel;
+		_ui.StartTwoPlayersMatchRequested += StartTwoPlayersMatch;
 		_ui.OpenWorldMapRequested += OpenWorldMap;
+		_ui.OpenTwoPlayersSetupRequested += OpenTwoPlayersSetup;
 		_ui.PlayerCountryChanged += OnPlayerCountryChanged;
 		_ui.ReturnToMenuRequested += ReturnToMainMenu;
 
@@ -112,7 +129,7 @@ public partial class Main : Node2D
 				if (_playerServeIntroTimer <= 0f)
 				{
 					_waitingPlayerServeIntro = false;
-					_ball.StartPlayerServeToss(_pendingPlayerServePos);
+					_ball.StartPlayerServeToss(_pendingPlayerServePos, _pendingPlayerServeSide);
 					RefreshHud();
 				}
 			}
@@ -139,13 +156,14 @@ public partial class Main : Node2D
 	private void SetMatchNodesVisible(bool visible)
 	{
 		_court.Visible = visible;
-		_bot.Visible = visible;
+		_bot.Visible = visible && _matchMode == MatchMode.Campaign;
 		_player.Visible = visible;
+		_playerTop.Visible = visible && _matchMode == MatchMode.TwoPlayers;
 		_ball.Visible = visible;
 		_effects.Visible = visible;
 	}
 
-	private void ReturnToMainMenu()
+	private void ClearPendingMatchState()
 	{
 		_state = GameState.Menu;
 		_waitingForBotServe = false;
@@ -155,23 +173,32 @@ public partial class Main : Node2D
 		_touchInput.InputEnabled = false;
 		_touchInput.IsServeMode = false;
 		_touchInput.ResetFullTouchState();
+		_touchInputTop.InputEnabled = false;
+		_touchInputTop.IsServeMode = false;
+		_touchInputTop.ResetFullTouchState();
+		_bot.IsActive = false;
+		_player.IsActive = false;
+		_playerTop.IsActive = false;
 		SetMatchNodesVisible(false);
+	}
+
+	private void ReturnToMainMenu()
+	{
+		ClearPendingMatchState();
 		_ui.SetScreen(UiScreen.MainMenu);
 	}
 
 	private void OpenWorldMap()
 	{
-		_state = GameState.Menu;
-		_waitingForBotServe = false;
-		_waitingPlayerServeIntro = false;
-		_waitingNextPoint = false;
-		_waitingMatchOverScreen = false;
-		_touchInput.InputEnabled = false;
-		_touchInput.IsServeMode = false;
-		_touchInput.ResetFullTouchState();
-		SetMatchNodesVisible(false);
+		ClearPendingMatchState();
 		_ui.SelectLevelAndFocus(Mathf.Clamp(_progress.UnlockedLevel, 1, GameThemes.AllCountries.Count));
 		_ui.SetScreen(UiScreen.WorldMap);
+	}
+
+	private void OpenTwoPlayersSetup()
+	{
+		ClearPendingMatchState();
+		_ui.SetScreen(UiScreen.TwoPlayersSetup);
 	}
 
 	private void OnPlayerCountryChanged(string countryId)
@@ -181,6 +208,7 @@ public partial class Main : Node2D
 
 	private void StartCampaignLevel(int level)
 	{
+		_matchMode = MatchMode.Campaign;
 		_state = GameState.Playing;
 		_activeLevel = Mathf.Clamp(level, 1, GameThemes.AllCountries.Count);
 		_waitingForBotServe = false;
@@ -196,39 +224,131 @@ public partial class Main : Node2D
 
 		_court.SetMatchVisuals(turf, _opponentCountry, _playerCountry);
 		_player.SetStyle(_playerCountry.CharacterStyle);
+		_player.IsActive = true;
+		_playerTop.IsActive = false;
 		_bot.ApplyCountryProfile(_opponentCountry);
+		_bot.IsActive = true;
+		_ball.ShowTopHighBallHalo = false;
 
 		_scorer.ResetMatch(CourtSide.Bottom);
 
 		SetMatchNodesVisible(true);
+		_touchInput.ControlledSide = CourtSide.Bottom;
+		_touchInput.SplitScreenMode = false;
+		_touchInput.EnableKeyboardFallback = false;
+		_touchInput.IgnoredTopButtonRect = new Rect2(0f, 0f, 88f, 78f);
 		_touchInput.ResetFullTouchState();
 		_touchInput.InputEnabled = true;
+
+		_touchInputTop.ResetFullTouchState();
+		_touchInputTop.InputEnabled = false;
+
 		_ui.SetScreen(UiScreen.InMatch);
 
 		PrepareNextPoint(true);
 		_effects.SpawnCallout($"NIVEL {_activeLevel} · {_opponentCountry.Name.ToUpper()}", new Vector2(0f, -2.5f), new Color("FDE047"), 22);
 	}
 
+	private void StartTwoPlayersMatch(string p1CountryId, string p2CountryId, int turfSelectionIndex)
+	{
+		_matchMode = MatchMode.TwoPlayers;
+		_state = GameState.Playing;
+		_activeLevel = 0;
+		_waitingForBotServe = false;
+		_waitingPlayerServeIntro = false;
+		_waitingNextPoint = false;
+		_waitingMatchOverScreen = false;
+
+		CourtConfig.SetSymmetricVerticalCenter(true);
+		CourtTurfPalette turf = turfSelectionIndex <= 0 || turfSelectionIndex > GameThemes.AllTurfs.Count
+			? GameThemes.GetRandomTurf()
+			: GameThemes.AllTurfs[turfSelectionIndex - 1];
+
+		_playerCountry = GameThemes.GetCountryById(p1CountryId);
+		_opponentCountry = GameThemes.GetCountryById(p2CountryId);
+
+		_court.SetMatchVisuals(turf, _opponentCountry, _playerCountry);
+		_player.SetStyle(_playerCountry.CharacterStyle);
+		_player.IsActive = true;
+		_playerTop.SetStyle(_opponentCountry.CharacterStyle);
+		_playerTop.IsActive = true;
+		_bot.IsActive = false;
+		_ball.ShowTopHighBallHalo = true;
+
+		CourtSide startingServer = _twoPlayersNextServer;
+		_twoPlayersNextServer = startingServer == CourtSide.Bottom ? CourtSide.Top : CourtSide.Bottom;
+		_scorer.ResetMatch(startingServer);
+
+		SetMatchNodesVisible(true);
+
+		Rect2 neutralBackIgnore = new Rect2(8f, 606f, 68f, 68f);
+		_touchInput.ControlledSide = CourtSide.Bottom;
+		_touchInput.SplitScreenMode = true;
+		_touchInput.EnableKeyboardFallback = false;
+		_touchInput.IgnoredTopButtonRect = neutralBackIgnore;
+		_touchInput.ResetFullTouchState();
+		_touchInput.InputEnabled = true;
+
+		_touchInputTop.ControlledSide = CourtSide.Top;
+		_touchInputTop.SplitScreenMode = true;
+		_touchInputTop.EnableKeyboardFallback = true;
+		_touchInputTop.IgnoredTopButtonRect = neutralBackIgnore;
+		_touchInputTop.ResetFullTouchState();
+		_touchInputTop.InputEnabled = true;
+
+		_ui.SetScreen(UiScreen.InMatch);
+
+		PrepareNextPoint(true);
+		_effects.SpawnCallout($"{_playerCountry.ShortCode} VS {_opponentCountry.ShortCode}", new Vector2(0f, 0f), new Color("FDE047"), 24);
+	}
+
 	private void PrepareNextPoint(bool isMatchStart)
 	{
 		bool isRight = _scorer.IsRightServiceCourt;
-		bool playerServes = _scorer.CurrentServer == CourtSide.Bottom;
-		float serverX = (playerServes ? 1f : -1f) * (isRight ? 1.85f : -1.85f);
+		bool bottomServes = _scorer.CurrentServer == CourtSide.Bottom;
+		float serverX = (bottomServes ? 1f : -1f) * (isRight ? 1.85f : -1.85f);
 		float expectedBoxSignX = -Mathf.Sign(serverX);
-		CourtSide targetSide = playerServes ? CourtSide.Top : CourtSide.Bottom;
+		CourtSide targetSide = bottomServes ? CourtSide.Top : CourtSide.Bottom;
 
 		_touchInput.ResetFullTouchState();
+		_touchInputTop.ResetFullTouchState();
 		_waitingNextPoint = false;
 		_court.SetHighlightedServiceBox(true, targetSide, expectedBoxSignX);
 
-		if (playerServes)
+		if (bottomServes)
 		{
 			_waitingForBotServe = false;
 			_touchInput.IsServeMode = true;
+			_touchInputTop.IsServeMode = false;
 			_player.SetExpectedServeBoxSignX(expectedBoxSignX);
 			_player.SetPositionMeters(new Vector2(serverX, 8.2f));
-			_bot.SetPositionMeters(new Vector2(expectedBoxSignX * 1.95f, -7.2f));
+
+			if (_matchMode == MatchMode.TwoPlayers)
+			{
+				_playerTop.SetPositionMeters(new Vector2(expectedBoxSignX * 1.95f, -7.8f));
+			}
+			else
+			{
+				_bot.SetPositionMeters(new Vector2(expectedBoxSignX * 1.95f, -7.2f));
+			}
+
+			_pendingPlayerServeSide = CourtSide.Bottom;
 			_pendingPlayerServePos = new Vector2(serverX, 7.55f);
+			_ball.ResetForServe(_pendingPlayerServePos, 0.95f);
+			_waitingPlayerServeIntro = true;
+			_playerServeIntroTimer = isMatchStart ? 0.70f : 0.35f;
+		}
+		else if (_matchMode == MatchMode.TwoPlayers)
+		{
+			_waitingForBotServe = false;
+			_touchInput.IsServeMode = false;
+			_touchInputTop.IsServeMode = true;
+			_playerTop.SetExpectedServeBoxSignX(expectedBoxSignX);
+			_playerTop.SetPositionMeters(new Vector2(serverX, -8.2f));
+			_player.SetPositionMeters(new Vector2(expectedBoxSignX * 1.95f, 7.8f));
+
+			_pendingPlayerServeSide = CourtSide.Top;
+			_pendingPlayerServePos = new Vector2(serverX, -7.55f);
 			_ball.ResetForServe(_pendingPlayerServePos, 0.95f);
 			_waitingPlayerServeIntro = true;
 			_playerServeIntroTimer = isMatchStart ? 0.70f : 0.35f;
@@ -237,6 +357,7 @@ public partial class Main : Node2D
 		{
 			_waitingPlayerServeIntro = false;
 			_touchInput.IsServeMode = false;
+			_touchInputTop.IsServeMode = false;
 			_player.SetPositionMeters(new Vector2(expectedBoxSignX * 1.95f, 7.8f));
 			_bot.SetPositionMeters(new Vector2(serverX, -8.2f));
 			_ball.ResetForServe(new Vector2(serverX, -8.2f), 1.15f);
@@ -256,7 +377,9 @@ public partial class Main : Node2D
 			_opponentCountry,
 			_activeLevel,
 			_ball.IsWaitingPlayerServe,
-			_waitingPlayerServeIntro
+			_waitingPlayerServeIntro,
+			_matchMode == MatchMode.TwoPlayers,
+			_pendingPlayerServeSide
 		);
 	}
 
@@ -340,7 +463,18 @@ public partial class Main : Node2D
 	{
 		_touchInput.IsServeMode = false;
 		RefreshHud();
+		HandlePlayerShotFeedback(shot, hitPosMeters);
+	}
 
+	private void OnTopPlayerShotHit(ShotType shot, Vector2 hitPosMeters)
+	{
+		_touchInputTop.IsServeMode = false;
+		RefreshHud();
+		HandlePlayerShotFeedback(shot, hitPosMeters);
+	}
+
+	private void HandlePlayerShotFeedback(ShotType shot, Vector2 hitPosMeters)
+	{
 		Color sparkColor = shot switch
 		{
 			ShotType.Smash => new Color("FBBF24"),
@@ -388,6 +522,7 @@ public partial class Main : Node2D
 	{
 		_court.SetHighlightedServiceBox(false, CourtSide.Top, 0f);
 		_touchInput.IsServeMode = false;
+		_touchInputTop.IsServeMode = false;
 
 		if (_state != GameState.Playing)
 		{
@@ -494,7 +629,7 @@ public partial class Main : Node2D
 
 	private void HandleMatchFinished()
 	{
-		if (_scorer.WinnerSide == CourtSide.Bottom)
+		if (_matchMode == MatchMode.Campaign && _scorer.WinnerSide == CourtSide.Bottom)
 		{
 			_progress.RecordVictory(_activeLevel);
 		}
@@ -502,6 +637,8 @@ public partial class Main : Node2D
 		_state = GameState.MatchEnded;
 		_touchInput.InputEnabled = false;
 		_touchInput.IsServeMode = false;
+		_touchInputTop.InputEnabled = false;
+		_touchInputTop.IsServeMode = false;
 		_waitingMatchOverScreen = true;
 		_matchOverDelayTimer = 1.05f;
 	}

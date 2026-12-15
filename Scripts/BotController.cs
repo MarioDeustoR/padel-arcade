@@ -28,6 +28,7 @@ public partial class BotController : Node2D
 	private float _strideBlend;
 	private float _lateralLean;
 
+	public bool IsActive { get; set; } = true;
 	public Vector2 PositionMeters { get; private set; } = new Vector2(0f, -7.2f);
 
 	public event Action<ShotType, Vector2>? ShotHit;
@@ -70,7 +71,7 @@ public partial class BotController : Node2D
 
 	public override void _PhysicsProcess(double delta)
 	{
-		if (_ball == null)
+		if (!IsActive || _ball == null)
 		{
 			return;
 		}
