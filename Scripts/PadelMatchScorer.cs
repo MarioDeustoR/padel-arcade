@@ -7,13 +7,10 @@ public enum ScoreAnnouncement
 {
 	None,
 	GameWon,
-	SetWon,
 	MatchWon,
 	Deuce,
 	BreakPoint,
-	SetPoint,
-	MatchPoint,
-	TieBreakStart
+	MatchPoint
 }
 
 public readonly struct ServiceFaultResult
@@ -30,42 +27,32 @@ public readonly struct ServiceFaultResult
 
 public sealed class PadelMatchScorer
 {
-	public int[] PlayerSetGames { get; } = new int[3];
-	public int[] OpponentSetGames { get; } = new int[3];
-	public int CurrentSetIndex { get; private set; }
-	public int PlayerSetsWon { get; private set; }
-	public int OpponentSetsWon { get; private set; }
+	public const int GamesToWinMatch = 2;
+
+	private readonly List<CourtSide> _gameWinners = new List<CourtSide>(3);
+
+	public int PlayerGamesWon { get; private set; }
+	public int OpponentGamesWon { get; private set; }
 	public int PlayerGamePoints { get; private set; }
 	public int OpponentGamePoints { get; private set; }
-	public bool IsTieBreak { get; private set; }
 	public bool IsMatchOver { get; private set; }
 	public CourtSide WinnerSide { get; private set; } = CourtSide.Bottom;
 	public CourtSide CurrentServer { get; private set; } = CourtSide.Bottom;
 	public int ServeFaultCount { get; private set; }
-
-	private CourtSide _tieBreakInitialServer = CourtSide.Bottom;
+	public IReadOnlyList<CourtSide> GameWinners => _gameWinners;
 
 	public bool IsRightServiceCourt => (PlayerGamePoints + OpponentGamePoints) % 2 == 0;
-	public int DisplayedSetsCount => IsMatchOver ? Mathf.Clamp(PlayerSetsWon + OpponentSetsWon, 1, 3) : CurrentSetIndex + 1;
 
 	public void ResetMatch(CourtSide startingServer = CourtSide.Bottom)
 	{
-		for (int i = 0; i < 3; i++)
-		{
-			PlayerSetGames[i] = 0;
-			OpponentSetGames[i] = 0;
-		}
-
-		CurrentSetIndex = 0;
-		PlayerSetsWon = 0;
-		OpponentSetsWon = 0;
+		_gameWinners.Clear();
+		PlayerGamesWon = 0;
+		OpponentGamesWon = 0;
 		PlayerGamePoints = 0;
 		OpponentGamePoints = 0;
-		IsTieBreak = false;
 		IsMatchOver = false;
 		WinnerSide = CourtSide.Bottom;
 		CurrentServer = startingServer;
-		_tieBreakInitialServer = startingServer;
 		ServeFaultCount = 0;
 	}
 
@@ -101,21 +88,6 @@ public sealed class PadelMatchScorer
 			OpponentGamePoints++;
 		}
 
-		if (IsTieBreak)
-		{
-			int maxTb = Mathf.Max(PlayerGamePoints, OpponentGamePoints);
-			int diffTb = Mathf.Abs(PlayerGamePoints - OpponentGamePoints);
-			if (maxTb >= 7 && diffTb >= 2)
-			{
-				return AwardGame(winner);
-			}
-
-			int tbTotal = PlayerGamePoints + OpponentGamePoints;
-			bool sameAsInitial = ((tbTotal + 1) / 2) % 2 == 0;
-			CurrentServer = sameAsInitial ? _tieBreakInitialServer : Opposite(_tieBreakInitialServer);
-			return GetSpecialPointAnnouncement();
-		}
-
 		int maxPts = Mathf.Max(PlayerGamePoints, OpponentGamePoints);
 		int diffPts = Mathf.Abs(PlayerGamePoints - OpponentGamePoints);
 		if (maxPts >= 4 && diffPts >= 2)
@@ -133,54 +105,25 @@ public sealed class PadelMatchScorer
 
 	private ScoreAnnouncement AwardGame(CourtSide winner)
 	{
-		bool wasTieBreak = IsTieBreak;
 		if (winner == CourtSide.Bottom)
 		{
-			PlayerSetGames[CurrentSetIndex]++;
+			PlayerGamesWon++;
 		}
 		else
 		{
-			OpponentSetGames[CurrentSetIndex]++;
+			OpponentGamesWon++;
 		}
 
+		_gameWinners.Add(winner);
 		PlayerGamePoints = 0;
 		OpponentGamePoints = 0;
-		IsTieBreak = false;
-
-		int pGames = PlayerSetGames[CurrentSetIndex];
-		int oGames = OpponentSetGames[CurrentSetIndex];
-
-		if (wasTieBreak || (Mathf.Max(pGames, oGames) >= 6 && Mathf.Abs(pGames - oGames) >= 2) || Mathf.Max(pGames, oGames) >= 7)
-		{
-			if (winner == CourtSide.Bottom)
-			{
-				PlayerSetsWon++;
-			}
-			else
-			{
-				OpponentSetsWon++;
-			}
-
-			CurrentServer = wasTieBreak ? Opposite(_tieBreakInitialServer) : Opposite(CurrentServer);
-
-			if (PlayerSetsWon >= 2 || OpponentSetsWon >= 2)
-			{
-				IsMatchOver = true;
-				WinnerSide = PlayerSetsWon > OpponentSetsWon ? CourtSide.Bottom : CourtSide.Top;
-				return ScoreAnnouncement.MatchWon;
-			}
-
-			CurrentSetIndex = Mathf.Min(CurrentSetIndex + 1, 2);
-			return ScoreAnnouncement.SetWon;
-		}
-
 		CurrentServer = Opposite(CurrentServer);
 
-		if (pGames == 6 && oGames == 6)
+		if (PlayerGamesWon >= GamesToWinMatch || OpponentGamesWon >= GamesToWinMatch)
 		{
-			IsTieBreak = true;
-			_tieBreakInitialServer = CurrentServer;
-			return ScoreAnnouncement.TieBreakStart;
+			IsMatchOver = true;
+			WinnerSide = PlayerGamesWon > OpponentGamesWon ? CourtSide.Bottom : CourtSide.Top;
+			return ScoreAnnouncement.MatchWon;
 		}
 
 		return ScoreAnnouncement.GameWon;
@@ -196,14 +139,14 @@ public sealed class PadelMatchScorer
 			return ScoreAnnouncement.None;
 		}
 
-		if (playerGamePoint && IsWinningSetOnNextGame(CourtSide.Bottom))
+		if (playerGamePoint && PlayerGamesWon == GamesToWinMatch - 1)
 		{
-			return PlayerSetsWon == 1 ? ScoreAnnouncement.MatchPoint : ScoreAnnouncement.SetPoint;
+			return ScoreAnnouncement.MatchPoint;
 		}
 
-		if (opponentGamePoint && IsWinningSetOnNextGame(CourtSide.Top))
+		if (opponentGamePoint && OpponentGamesWon == GamesToWinMatch - 1)
 		{
-			return OpponentSetsWon == 1 ? ScoreAnnouncement.MatchPoint : ScoreAnnouncement.SetPoint;
+			return ScoreAnnouncement.MatchPoint;
 		}
 
 		if ((playerGamePoint && CurrentServer == CourtSide.Top) || (opponentGamePoint && CurrentServer == CourtSide.Bottom))
@@ -218,31 +161,13 @@ public sealed class PadelMatchScorer
 	{
 		int mine = side == CourtSide.Bottom ? PlayerGamePoints : OpponentGamePoints;
 		int theirs = side == CourtSide.Bottom ? OpponentGamePoints : PlayerGamePoints;
-		int threshold = IsTieBreak ? 6 : 3;
-		return mine >= threshold && mine - theirs >= 1;
-	}
-
-	private bool IsWinningSetOnNextGame(CourtSide side)
-	{
-		if (IsTieBreak)
-		{
-			return true;
-		}
-
-		int myGames = side == CourtSide.Bottom ? PlayerSetGames[CurrentSetIndex] : OpponentSetGames[CurrentSetIndex];
-		int theirGames = side == CourtSide.Bottom ? OpponentSetGames[CurrentSetIndex] : PlayerSetGames[CurrentSetIndex];
-		return (myGames >= 5 && myGames - theirGames >= 1) || myGames >= 6;
+		return mine >= 3 && mine - theirs >= 1;
 	}
 
 	public string GetPointLabel(CourtSide side)
 	{
 		int mine = side == CourtSide.Bottom ? PlayerGamePoints : OpponentGamePoints;
 		int theirs = side == CourtSide.Bottom ? OpponentGamePoints : PlayerGamePoints;
-
-		if (IsTieBreak)
-		{
-			return mine.ToString();
-		}
 
 		if (mine >= 3 && theirs >= 3)
 		{
@@ -262,13 +187,18 @@ public sealed class PadelMatchScorer
 		};
 	}
 
-	public string GetSetsSummary()
+	public string GetGamesBreakdown(string playerCode, string opponentCode)
 	{
-		List<string> parts = new List<string>(3);
-		int count = DisplayedSetsCount;
-		for (int i = 0; i < count; i++)
+		if (_gameWinners.Count == 0)
 		{
-			parts.Add($"{PlayerSetGames[i]}-{OpponentSetGames[i]}");
+			return "MEJOR DE 3 JUEGOS";
+		}
+
+		List<string> parts = new List<string>(_gameWinners.Count);
+		for (int i = 0; i < _gameWinners.Count; i++)
+		{
+			string code = _gameWinners[i] == CourtSide.Bottom ? playerCode : opponentCode;
+			parts.Add($"J{i + 1}: {code}");
 		}
 		return string.Join("  ·  ", parts);
 	}

@@ -475,22 +475,16 @@ public partial class Main : Node2D
 		switch (ann)
 		{
 			case ScoreAnnouncement.GameWon:
-				_effects.SpawnCallout("JUEGO", new Vector2(0f, 0.5f), new Color("38BDF8"), 26);
+				_effects.SpawnCallout("¡JUEGO!", new Vector2(0f, 0.5f), new Color("38BDF8"), 26);
 				break;
-			case ScoreAnnouncement.SetWon:
-				_effects.SpawnCallout("¡SET!", new Vector2(0f, 0.5f), new Color("FACC15"), 32);
-				break;
-			case ScoreAnnouncement.TieBreakStart:
-				_effects.SpawnCallout("TIE-BREAK", new Vector2(0f, 0.5f), new Color("FACC15"), 28);
+			case ScoreAnnouncement.MatchWon:
+				_effects.SpawnCallout("¡JUEGO Y PARTIDO!", new Vector2(0f, 0.5f), new Color("FACC15"), 30);
 				break;
 			case ScoreAnnouncement.Deuce:
 				_effects.SpawnCallout("IGUALES", new Vector2(0f, 0.5f), new Color("FDE047"), 22);
 				break;
 			case ScoreAnnouncement.BreakPoint:
 				_effects.SpawnCallout("PUNTO DE BREAK", new Vector2(0f, 0.5f), new Color("FB923C"), 22);
-				break;
-			case ScoreAnnouncement.SetPoint:
-				_effects.SpawnCallout("PUNTO DE SET", new Vector2(0f, 0.5f), new Color("FACC15"), 24);
 				break;
 			case ScoreAnnouncement.MatchPoint:
 				_effects.SpawnCallout("PUNTO DE PARTIDO", new Vector2(0f, 0.5f), new Color("FACC15"), 26);
