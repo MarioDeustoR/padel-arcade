@@ -183,12 +183,31 @@ public partial class PlayerController : Node2D
 			if (!swipe.IsLobGesture && swipe.Power >= 0.45f && _ball.HeightZ >= 1.65f)
 			{
 				shot = ShotType.Smash;
-				float aim = Mathf.Abs(swipe.AimX) < 0.25f
-					? (PositionMeters.X >= 0f ? -0.78f : 0.78f)
-					: swipe.AimX;
-				targetX = Mathf.Clamp(aim * 4.35f, -4.65f, 4.65f);
-				targetY = forwardSignY * 5.4f;
-				flightTime = 0.42f;
+				if (Mathf.Abs(PositionMeters.Y) < 3.8f && swipe.Power >= 0.72f)
+				{
+					if (Mathf.Abs(swipe.AimX) < 0.28f)
+					{
+						targetX = Mathf.Clamp(PositionMeters.X + swipe.AimX * 2.5f, -2.5f, 2.5f);
+						targetY = forwardSignY * 3.1f;
+						flightTime = 0.36f;
+					}
+					else
+					{
+						float outSign = Mathf.Sign(swipe.AimX);
+						targetX = Mathf.Lerp(PositionMeters.X, outSign * 5.0f, 0.54f);
+						targetY = forwardSignY * 2.8f;
+						flightTime = 0.45f;
+					}
+				}
+				else
+				{
+					float aim = Mathf.Abs(swipe.AimX) < 0.25f
+						? (PositionMeters.X >= 0f ? -0.78f : 0.78f)
+						: swipe.AimX;
+					targetX = Mathf.Clamp(aim * 4.35f, -4.65f, 4.65f);
+					targetY = forwardSignY * 5.4f;
+					flightTime = 0.42f;
+				}
 			}
 			else
 			{
@@ -201,9 +220,12 @@ public partial class PlayerController : Node2D
 		else if (swipe.IsLobGesture)
 		{
 			shot = ShotType.Lob;
+			float dist = PositionMeters.DistanceTo(_ball.PositionMeters);
+			float stretchT = Mathf.Clamp((dist - 1.25f) / 0.70f, 0f, 1f);
+			float lobDepth = Mathf.Lerp(8.5f, 4.9f, stretchT);
 			targetX = Mathf.Clamp(swipe.AimX * 3.5f, -3.9f, 3.9f);
-			targetY = forwardSignY * 8.6f;
-			flightTime = 1.72f;
+			targetY = forwardSignY * lobDepth;
+			flightTime = Mathf.Lerp(1.72f, 1.48f, stretchT);
 		}
 		else if (Mathf.Abs(PositionMeters.Y) < 4.1f)
 		{

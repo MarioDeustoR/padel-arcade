@@ -304,7 +304,7 @@ public partial class PadelBall : Node2D
 			switch (ActiveShotType)
 			{
 				case ShotType.Smash:
-					VelocityZ = Mathf.Max(Mathf.Abs(VelocityZ) * 0.88f, 8.8f);
+					VelocityZ = Mathf.Clamp(Mathf.Abs(VelocityZ) * 1.50f, 9.5f, 11.8f);
 					VelocityXY *= 0.84f;
 					break;
 				case ShotType.Bandeja:

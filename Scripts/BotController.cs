@@ -5,7 +5,7 @@ namespace PadelArcade;
 
 public partial class BotController : Node2D
 {
-	private const float IdleReturnSpeed = 2.8f;
+	private const float IdleReturnSpeed = 2.9f;
 	private const float MaxHitHeightZ = 2.65f;
 	private const float SwingDuration = 0.22f;
 
@@ -13,6 +13,7 @@ public partial class BotController : Node2D
 
 	private PadelBall? _ball;
 	private CharacterStyle _style = CharacterStyle.BotDefault;
+	private int _difficultyTier = 1;
 	private float _moveSpeed = 3.2f;
 	private float _reactionDelay = 0.30f;
 	private float _hitReach = 1.15f;
@@ -24,6 +25,8 @@ public partial class BotController : Node2D
 	private bool _wasBallFromPlayer;
 	private float _hitCooldown;
 	private float _swingTimer;
+	private Color _swingAccent = SwingAccentColor;
+	private bool _isOverheadArmed;
 	private float _stridePhase;
 	private float _strideBlend;
 	private float _lateralLean;
@@ -42,6 +45,7 @@ public partial class BotController : Node2D
 	public void ApplyCountryProfile(CountryTheme country)
 	{
 		_style = country.CharacterStyle;
+		_difficultyTier = country.DifficultyTier;
 		_moveSpeed = country.BotSpeed;
 		_reactionDelay = country.BotReactionDelay;
 		_hitReach = country.BotReach;
@@ -49,6 +53,7 @@ public partial class BotController : Node2D
 		_shotTimeScale = country.BotShotTimeScale;
 		_aimSpread = country.BotAimSpread;
 		_stretchErrorChance = country.BotStretchErrorChance;
+		_swingAccent = SwingAccentColor;
 		QueueRedraw();
 	}
 
@@ -57,6 +62,8 @@ public partial class BotController : Node2D
 		PositionMeters = pos;
 		_hitCooldown = 0f;
 		_swingTimer = 0f;
+		_swingAccent = SwingAccentColor;
+		_isOverheadArmed = false;
 		_reactionTimer = 0f;
 		_wasBallFromPlayer = false;
 		_holdStartPosition = true;
@@ -102,15 +109,26 @@ public partial class BotController : Node2D
 		}
 
 		Vector2 prevPos = PositionMeters;
+		_isOverheadArmed = false;
 
 		if (isFromPlayer)
 		{
 			if (_reactionTimer <= 0f)
 			{
-				Vector2 predicted = _ball.PredictPositionAfter(0.16f);
+				bool readingLob = _difficultyTier >= 9 && _ball.VisualShotType == ShotType.Lob && _ball.BouncesInTargetSide == 0;
+				float lookAhead = readingLob ? (_difficultyTier >= 17 ? 0.36f : 0.26f) : 0.16f;
+				Vector2 predicted = _ball.PredictPositionAfter(lookAhead);
 				Vector2 target;
 
-				if (_ball.VelocityXY.Y < -5.5f && _ball.PositionMeters.Y < -6.0f && _ball.BouncesInTargetSide == 0)
+				if (readingLob)
+				{
+					_isOverheadArmed = _ball.HeightZ >= 1.35f;
+					target = new Vector2(
+						Mathf.Clamp(predicted.X, -4.4f, 4.4f),
+						Mathf.Clamp(predicted.Y - 0.15f, -8.8f, -1.6f)
+					);
+				}
+				else if (_ball.VelocityXY.Y < -5.5f && _ball.PositionMeters.Y < -6.0f && _ball.BouncesInTargetSide == 0)
 				{
 					target = new Vector2(Mathf.Clamp(predicted.X, -4.2f, 4.2f), -7.4f);
 				}
@@ -134,8 +152,9 @@ public partial class BotController : Node2D
 
 			if (!_holdStartPosition)
 			{
+				float returnSpeed = Mathf.Max(IdleReturnSpeed, _moveSpeed * 0.72f);
 				Vector2 home = new Vector2(0f, -7.0f);
-				PositionMeters += (home - PositionMeters).LimitLength(IdleReturnSpeed * dt);
+				PositionMeters += (home - PositionMeters).LimitLength(returnSpeed * dt);
 			}
 		}
 
@@ -172,8 +191,9 @@ public partial class BotController : Node2D
 			return;
 		}
 
+		float maxReachZ = _difficultyTier >= 17 ? 3.05f : (_difficultyTier >= 9 ? 2.88f : MaxHitHeightZ);
 		float dist = PositionMeters.DistanceTo(_ball.PositionMeters);
-		if (_ball.HeightZ > MaxHitHeightZ || dist > _hitReach)
+		if (_ball.HeightZ > maxReachZ || dist > _hitReach)
 		{
 			return;
 		}
@@ -199,6 +219,9 @@ public partial class BotController : Node2D
 				targetY = 11.4f;
 				flightTime = 0.80f;
 			}
+		}
+		else if (_difficultyTier >= 9 && _ball.HeightZ >= 1.50f && TryChooseOverheadShot(out shot, out targetX, out targetY, out flightTime))
+		{
 		}
 		else
 		{
@@ -231,7 +254,113 @@ public partial class BotController : Node2D
 		_ball.LaunchTowards(new Vector2(targetX, targetY), flightTime, shot, CourtSide.Top);
 		_hitCooldown = 0.35f;
 		_swingTimer = SwingDuration;
+		_swingAccent = GetAccentForShot(shot);
 		ShotHit?.Invoke(shot, _ball.PositionMeters);
+	}
+
+	private bool TryChooseOverheadShot(out ShotType shot, out float targetX, out float targetY, out float flightTime)
+	{
+		shot = ShotType.Bandeja;
+		targetX = 0f;
+		targetY = 7.8f;
+		flightTime = 0.70f;
+
+		if (_ball == null)
+		{
+			return false;
+		}
+
+		if (_difficultyTier >= 17)
+		{
+			if (_ball.PositionMeters.Y > -5.5f && _ball.HeightZ >= 1.65f && GD.Randf() < 0.88f)
+			{
+				shot = ShotType.Smash;
+				if (_ball.PositionMeters.Y > -4.3f && _ball.HeightZ >= 1.85f)
+				{
+					if (GD.Randf() < 0.45f)
+					{
+						targetX = (float)GD.RandRange(-2.0, 2.0);
+						targetY = (float)GD.RandRange(2.95, 3.25);
+						flightTime = 0.36f;
+					}
+					else
+					{
+						float outSign = PositionMeters.X >= 0f ? -1f : 1f;
+						targetX = Mathf.Lerp(PositionMeters.X, outSign * 5.0f, 0.53f);
+						targetY = Mathf.Clamp(2.4f + (PositionMeters.Y + 4.5f) * 0.45f, 2.1f, 3.4f);
+						flightTime = 0.45f;
+					}
+				}
+				else if (GD.Randf() < 0.65f)
+				{
+					float outSign = PositionMeters.X >= 0f ? -1f : 1f;
+					targetX = Mathf.Lerp(PositionMeters.X, outSign * 5.0f, 0.53f);
+					targetY = Mathf.Clamp(2.4f + (PositionMeters.Y + 4.5f) * 0.45f, 2.1f, 3.4f);
+					flightTime = 0.45f;
+				}
+				else
+				{
+					float crossSign = PositionMeters.X >= 0f ? -1f : 1f;
+					targetX = crossSign * (float)GD.RandRange(2.4, 3.9);
+					targetY = 5.35f;
+					flightTime = 0.42f;
+				}
+				return true;
+			}
+
+			shot = ShotType.Bandeja;
+			float cornerSign = PositionMeters.X >= 0f ? -1f : 1f;
+			targetX = cornerSign * (float)GD.RandRange(2.8, Mathf.Min(4.15f, _aimSpread));
+			targetY = (float)GD.RandRange(7.8, 8.6);
+			flightTime = 0.65f * _shotTimeScale;
+			return true;
+		}
+
+		if (_difficultyTier >= 13)
+		{
+			if (_ball.PositionMeters.Y > -3.5f && _ball.HeightZ >= 1.85f && GD.Randf() < 0.48f)
+			{
+				shot = ShotType.Smash;
+				float crossSign = PositionMeters.X >= 0f ? -1f : 1f;
+				targetX = crossSign * (float)GD.RandRange(1.8, 3.5);
+				targetY = 5.4f;
+				flightTime = 0.43f;
+				return true;
+			}
+
+			if (GD.Randf() < 0.92f)
+			{
+				shot = ShotType.Bandeja;
+				targetX = (float)GD.RandRange(-_aimSpread * 0.9, _aimSpread * 0.9);
+				targetY = (float)GD.RandRange(7.6, 8.5);
+				flightTime = 0.68f * _shotTimeScale;
+				return true;
+			}
+
+			return false;
+		}
+
+		if (GD.Randf() < 0.82f)
+		{
+			shot = ShotType.Bandeja;
+			targetX = (float)GD.RandRange(-_aimSpread * 0.8, _aimSpread * 0.8);
+			targetY = (float)GD.RandRange(7.3, 8.3);
+			flightTime = 0.72f * _shotTimeScale;
+			return true;
+		}
+
+		return false;
+	}
+
+	private static Color GetAccentForShot(ShotType shot)
+	{
+		return shot switch
+		{
+			ShotType.Smash => new Color("FBBF24"),
+			ShotType.Bandeja => new Color("A3E635"),
+			ShotType.Lob => new Color("67E8F9"),
+			_ => SwingAccentColor
+		};
 	}
 
 	public override void _Draw()
@@ -247,10 +376,10 @@ public partial class BotController : Node2D
 			_stridePhase,
 			_strideBlend,
 			_lateralLean,
-			false,
+			_isOverheadArmed,
 			swingProgress,
 			_swingTimer > 0f,
-			SwingAccentColor
+			_swingAccent
 		);
 	}
 }

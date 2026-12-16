@@ -153,13 +153,13 @@ public static class GameThemes
 		CharacterStyle style)
 	{
 		float t = (tier - 1) / 19f;
-		float botSpeed = Mathf.Lerp(2.30f, 5.40f, Mathf.Pow(t, 1.15f));
-		float botReactionDelay = Mathf.Lerp(0.45f, 0.07f, t);
-		float botReach = Mathf.Lerp(1.05f, 1.32f, t);
-		float botLobChance = Mathf.Lerp(0.42f, 0.24f, t);
-		float botShotTimeScale = Mathf.Lerp(1.30f, 0.90f, t);
-		float botAimSpread = Mathf.Lerp(1.30f, 3.90f, t);
-		float botStretchErrorChance = Mathf.Lerp(0.28f, 0.02f, t);
+		float botSpeed = Mathf.Lerp(2.50f, 5.80f, Mathf.Pow(t, 1.10f));
+		float botReactionDelay = Mathf.Lerp(0.40f, 0.045f, t);
+		float botReach = Mathf.Lerp(1.12f, 1.42f, t);
+		float botLobChance = Mathf.Lerp(0.38f, 0.20f, t);
+		float botShotTimeScale = Mathf.Lerp(1.24f, 0.85f, t);
+		float botAimSpread = Mathf.Lerp(1.50f, 4.12f, t);
+		float botStretchErrorChance = Mathf.Lerp(0.23f, 0.01f, t);
 
 		return new CountryTheme(
 			id,

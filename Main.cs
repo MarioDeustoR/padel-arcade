@@ -604,6 +604,25 @@ public partial class Main : Node2D
 
 	private void OnBotShotHit(ShotType shot, Vector2 hitPosMeters)
 	{
+		if (shot == ShotType.Smash)
+		{
+			Color smashColor = new Color("FBBF24");
+			_effects.SpawnSparks(hitPosMeters, _ball.HeightZ, smashColor, 15);
+			_effects.SpawnCallout("REMATE", hitPosMeters, smashColor, 26);
+			AddTrauma(0.45f);
+			TriggerHitstop(25);
+			return;
+		}
+
+		if (shot == ShotType.Bandeja)
+		{
+			Color bandejaColor = new Color("A3E635");
+			_effects.SpawnSparks(hitPosMeters, _ball.HeightZ, bandejaColor, 10);
+			_effects.SpawnCallout("BANDEJA", hitPosMeters, bandejaColor, 22);
+			AddTrauma(0.24f);
+			return;
+		}
+
 		Color sparkColor = shot == ShotType.Lob ? new Color("67E8F9") : new Color("FB7185");
 		_effects.SpawnSparks(hitPosMeters, _ball.HeightZ, sparkColor, 8);
 		AddTrauma(0.12f);
