@@ -1,4 +1,5 @@
 using Godot;
+using System.Collections.Generic;
 
 namespace PadelArcade;
 
@@ -21,6 +22,7 @@ public static class ArcadeGuiDraw
 	private static StyleBoxTexture? _darkPanelGhostBox;
 	private static StyleBoxTexture? _goldBtnBox;
 	private static StyleBoxTexture? _goldBtnPressedBox;
+	private static readonly Dictionary<(Color, Color, int, int), StyleBoxFlat> PillCache = new();
 
 	public static void DrawMenuBackground(CanvasItem canvas, float time, bool darkenedForOverlay)
 	{
@@ -50,19 +52,24 @@ public static class ArcadeGuiDraw
 	{
 		int r = Mathf.RoundToInt(cornerRadius);
 		int bw = Mathf.RoundToInt(borderWidth);
-		StyleBoxFlat pill = new StyleBoxFlat
+		(Color, Color, int, int) key = (bgColor, borderColor, r, bw);
+		if (!PillCache.TryGetValue(key, out StyleBoxFlat? pill))
 		{
-			BgColor = bgColor,
-			BorderColor = borderColor,
-			CornerRadiusTopLeft = r,
-			CornerRadiusTopRight = r,
-			CornerRadiusBottomLeft = r,
-			CornerRadiusBottomRight = r,
-			BorderWidthLeft = bw,
-			BorderWidthTop = bw,
-			BorderWidthRight = bw,
-			BorderWidthBottom = bw
-		};
+			pill = new StyleBoxFlat
+			{
+				BgColor = bgColor,
+				BorderColor = borderColor,
+				CornerRadiusTopLeft = r,
+				CornerRadiusTopRight = r,
+				CornerRadiusBottomLeft = r,
+				CornerRadiusBottomRight = r,
+				BorderWidthLeft = bw,
+				BorderWidthTop = bw,
+				BorderWidthRight = bw,
+				BorderWidthBottom = bw
+			};
+			PillCache[key] = pill;
+		}
 		canvas.DrawStyleBox(pill, rect);
 	}
 

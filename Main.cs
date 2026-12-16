@@ -331,7 +331,7 @@ public partial class Main : Node2D
 			}
 			else
 			{
-				_bot.SetPositionMeters(new Vector2(expectedBoxSignX * 1.95f, -7.2f));
+				_bot.SetPositionMeters(new Vector2(expectedBoxSignX * 2.4f, -7.6f));
 			}
 
 			_pendingPlayerServeSide = CourtSide.Bottom;

@@ -8,7 +8,6 @@ public partial class PadelBall : Node2D
 {
 	private const float Gravity = 11.5f;
 	private const float AirDrag = 0.10f;
-	private const int SubSteps = 4;
 	private const int MaxTrailCount = 14;
 
 	private struct TrailPoint
@@ -30,6 +29,7 @@ public partial class PadelBall : Node2D
 	private float _serveBouncePhase;
 	private float _expectedServeBoxSignX = -1f;
 	private bool _serveClippedNetCord;
+	private float _trailTimer;
 
 	public Vector2 PositionMeters { get; private set; }
 	public float HeightZ { get; private set; }
@@ -67,6 +67,7 @@ public partial class PadelBall : Node2D
 		IsServeShot = false;
 		_serveClippedNetCord = false;
 		_isSimulating = false;
+		_trailTimer = 0f;
 		_trail.Clear();
 		QueueRedraw();
 	}
@@ -89,6 +90,7 @@ public partial class PadelBall : Node2D
 		_serveClippedNetCord = false;
 		_isSimulating = false;
 		_serveBouncePhase = 0f;
+		_trailTimer = 0f;
 		_trail.Clear();
 		QueueRedraw();
 	}
@@ -122,6 +124,7 @@ public partial class PadelBall : Node2D
 		_expectedServeBoxSignX = expectedBoxSignX;
 		_serveClippedNetCord = false;
 		_isSimulating = true;
+		_trailTimer = 0f;
 		_trail.Clear();
 		QueueRedraw();
 	}
@@ -137,9 +140,9 @@ public partial class PadelBall : Node2D
 		return PositionMeters + VelocityXY * effectiveDistScale;
 	}
 
-	public override void _PhysicsProcess(double delta)
+	public override void _Process(double delta)
 	{
-		float dt = (float)delta;
+		float dt = Mathf.Min((float)delta, 1f / 30f);
 		_haloPulse += dt * 7f;
 
 		if (IsWaitingPlayerServe)
@@ -156,21 +159,27 @@ public partial class PadelBall : Node2D
 			return;
 		}
 
-		float subDt = dt / SubSteps;
-		for (int i = 0; i < SubSteps; i++)
+		int steps = Mathf.Clamp(Mathf.CeilToInt(dt * 240f), 1, 8);
+		float subDt = dt / steps;
+		for (int i = 0; i < steps; i++)
 		{
 			StepPhysics(subDt);
 		}
 
-		_trail.Add(new TrailPoint
+		_trailTimer += dt;
+		if (_trailTimer >= 1f / 60f)
 		{
-			ScreenPos = GetBallVisualScreenPos(),
-			HeightZ = HeightZ
-		});
+			_trailTimer = Mathf.Min(_trailTimer - 1f / 60f, 1f / 60f);
+			_trail.Add(new TrailPoint
+			{
+				ScreenPos = GetBallVisualScreenPos(),
+				HeightZ = HeightZ
+			});
 
-		if (_trail.Count > MaxTrailCount)
-		{
-			_trail.RemoveAt(0);
+			if (_trail.Count > MaxTrailCount)
+			{
+				_trail.RemoveAt(0);
+			}
 		}
 
 		QueueRedraw();

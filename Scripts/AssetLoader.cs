@@ -15,13 +15,16 @@ public static class AssetLoader
 		}
 
 		Texture2D? loaded = null;
-		string globalPath = ProjectSettings.GlobalizePath(resPath);
-		if (!string.IsNullOrEmpty(globalPath) && System.IO.File.Exists(globalPath))
+		if (OS.HasFeature("editor"))
 		{
-			Image img = new Image();
-			if (img.Load(globalPath) == Error.Ok)
+			string globalPath = ProjectSettings.GlobalizePath(resPath);
+			if (!string.IsNullOrEmpty(globalPath) && System.IO.File.Exists(globalPath))
 			{
-				loaded = ImageTexture.CreateFromImage(img);
+				Image img = new Image();
+				if (img.Load(globalPath) == Error.Ok)
+				{
+					loaded = ImageTexture.CreateFromImage(img);
+				}
 			}
 		}
 

@@ -71,14 +71,14 @@ public partial class PlayerController : Node2D
 		_stridePhase = 0f;
 	}
 
-	public override void _PhysicsProcess(double delta)
+	public override void _Process(double delta)
 	{
 		if (!IsActive || _ball == null || _touchInput == null)
 		{
 			return;
 		}
 
-		float dt = (float)delta;
+		float dt = Mathf.Min((float)delta, 1f / 30f);
 		double now = Time.GetTicksMsec() / 1000.0;
 		CourtSide opponentSide = Side == CourtSide.Bottom ? CourtSide.Top : CourtSide.Bottom;
 		float forwardSignY = Side == CourtSide.Bottom ? -1f : 1f;

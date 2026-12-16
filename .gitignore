@@ -4,6 +4,10 @@
 /android/
 export_presets.cfg
 *.translation
+builds/
+*.apk
+*.aab
+*.idsig
 
 # .NET / C#
 [Bb]in/

@@ -57,7 +57,7 @@ public partial class TouchInputController : Node
 
 	private float ForwardSignY => ControlledSide == CourtSide.Bottom ? -1f : 1f;
 
-	public override void _PhysicsProcess(double delta)
+	public override void _Process(double delta)
 	{
 		if (!InputEnabled || !EnableKeyboardFallback)
 		{
@@ -66,7 +66,7 @@ public partial class TouchInputController : Node
 			return;
 		}
 
-		float dt = (float)delta;
+		float dt = Mathf.Min((float)delta, 1f / 30f);
 		float mx = (Input.IsKeyPressed(Key.D) || Input.IsKeyPressed(Key.Right) ? 1f : 0f)
 			- (Input.IsKeyPressed(Key.A) || Input.IsKeyPressed(Key.Left) ? 1f : 0f);
 		float my = (Input.IsKeyPressed(Key.S) || Input.IsKeyPressed(Key.Down) ? 1f : 0f)

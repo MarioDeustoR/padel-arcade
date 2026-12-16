@@ -27,6 +27,7 @@ public partial class BotController : Node2D
 	private float _stridePhase;
 	private float _strideBlend;
 	private float _lateralLean;
+	private bool _holdStartPosition;
 
 	public bool IsActive { get; set; } = true;
 	public Vector2 PositionMeters { get; private set; } = new Vector2(0f, -7.2f);
@@ -58,6 +59,7 @@ public partial class BotController : Node2D
 		_swingTimer = 0f;
 		_reactionTimer = 0f;
 		_wasBallFromPlayer = false;
+		_holdStartPosition = true;
 		_strideBlend = 0f;
 		_lateralLean = 0f;
 		QueueRedraw();
@@ -69,14 +71,14 @@ public partial class BotController : Node2D
 		_stridePhase = 0f;
 	}
 
-	public override void _PhysicsProcess(double delta)
+	public override void _Process(double delta)
 	{
 		if (!IsActive || _ball == null)
 		{
 			return;
 		}
 
-		float dt = (float)delta;
+		float dt = Mathf.Min((float)delta, 1f / 30f);
 		if (_hitCooldown > 0f)
 		{
 			_hitCooldown = Mathf.Max(0f, _hitCooldown - dt);
@@ -125,8 +127,16 @@ public partial class BotController : Node2D
 		}
 		else
 		{
-			Vector2 home = new Vector2(0f, -7.0f);
-			PositionMeters += (home - PositionMeters).LimitLength(IdleReturnSpeed * dt);
+			if (_ball.IsLiveRally)
+			{
+				_holdStartPosition = false;
+			}
+
+			if (!_holdStartPosition)
+			{
+				Vector2 home = new Vector2(0f, -7.0f);
+				PositionMeters += (home - PositionMeters).LimitLength(IdleReturnSpeed * dt);
+			}
 		}
 
 		Vector2 moved = PositionMeters - prevPos;
