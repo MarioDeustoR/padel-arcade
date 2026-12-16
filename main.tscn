@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://Scripts/ImpactEffects.cs" id="6_effects"]
 [ext_resource type="Script" path="res://Scripts/TouchInputController.cs" id="7_input"]
 [ext_resource type="Script" path="res://Scripts/GameUiOverlay.cs" id="8_ui"]
+[ext_resource type="Script" path="res://Scripts/BallMachineController.cs" id="9_machine"]
 
 [node name="Main" type="Node2D" unique_id=313751656]
 script = ExtResource("1_ig7tw")
@@ -17,6 +18,9 @@ position = Vector2(360, 640)
 
 [node name="Court" type="Node2D" parent="."]
 script = ExtResource("2_court")
+
+[node name="BallMachine" type="Node2D" parent="."]
+script = ExtResource("9_machine")
 
 [node name="Bot" type="Node2D" parent="."]
 script = ExtResource("3_bot")

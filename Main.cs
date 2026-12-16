@@ -14,11 +14,13 @@ public partial class Main : Node2D
 	private enum MatchMode
 	{
 		Campaign,
-		TwoPlayers
+		TwoPlayers,
+		BallMachine
 	}
 
 	private Camera2D _camera = null!;
 	private PadelCourt _court = null!;
+	private BallMachineController _ballMachine = null!;
 	private BotController _bot = null!;
 	private PlayerController _player = null!;
 	private PlayerController _playerTop = null!;
@@ -58,6 +60,7 @@ public partial class Main : Node2D
 	{
 		_camera = GetNode<Camera2D>("GameCamera");
 		_court = GetNode<PadelCourt>("Court");
+		_ballMachine = GetNode<BallMachineController>("BallMachine");
 		_bot = GetNode<BotController>("Bot");
 		_player = GetNode<PlayerController>("Player");
 		_playerTop = GetNode<PlayerController>("PlayerTop");
@@ -72,6 +75,7 @@ public partial class Main : Node2D
 		_player.Setup(_ball, _touchInput, CourtSide.Bottom);
 		_playerTop.Setup(_ball, _touchInputTop, CourtSide.Top);
 		_bot.Setup(_ball);
+		_ballMachine.Setup(_ball);
 
 		_ball.GroundBounced += OnBallGroundBounced;
 		_ball.WallHit += OnBallWallHit;
@@ -79,9 +83,14 @@ public partial class Main : Node2D
 		_player.ShotHit += OnPlayerShotHit;
 		_playerTop.ShotHit += OnTopPlayerShotHit;
 		_bot.ShotHit += OnBotShotHit;
+		_ballMachine.BallLaunched += OnBallMachineLaunched;
+		_ballMachine.TargetScored += OnBallMachineTargetScored;
+		_ballMachine.StateChanged += RefreshHud;
+		_ballMachine.SessionOver += HandleBallMachineSessionOver;
 
 		_ui.StartCampaignLevelRequested += StartCampaignLevel;
 		_ui.StartTwoPlayersMatchRequested += StartTwoPlayersMatch;
+		_ui.StartBallMachineRequested += StartBallMachineMode;
 		_ui.OpenWorldMapRequested += OpenWorldMap;
 		_ui.OpenTwoPlayersSetupRequested += OpenTwoPlayersSetup;
 		_ui.PlayerCountryChanged += OnPlayerCountryChanged;
@@ -110,6 +119,12 @@ public partial class Main : Node2D
 		{
 			if (Input.IsKeyPressed(Key.R))
 			{
+				if (_matchMode == MatchMode.BallMachine)
+				{
+					_ballMachine.StartSession();
+					RefreshHud();
+					return;
+				}
 				PrepareNextPoint(false);
 				return;
 			}
@@ -156,6 +171,7 @@ public partial class Main : Node2D
 	private void SetMatchNodesVisible(bool visible)
 	{
 		_court.Visible = visible;
+		_ballMachine.Visible = visible && _matchMode == MatchMode.BallMachine;
 		_bot.Visible = visible && _matchMode == MatchMode.Campaign;
 		_player.Visible = visible;
 		_playerTop.Visible = visible && _matchMode == MatchMode.TwoPlayers;
@@ -176,6 +192,8 @@ public partial class Main : Node2D
 		_touchInputTop.InputEnabled = false;
 		_touchInputTop.IsServeMode = false;
 		_touchInputTop.ResetFullTouchState();
+		_ballMachine.IsActive = false;
+		_ballMachine.StopSession();
 		_bot.IsActive = false;
 		_player.IsActive = false;
 		_playerTop.IsActive = false;
@@ -226,6 +244,8 @@ public partial class Main : Node2D
 		_player.SetStyle(_playerCountry.CharacterStyle);
 		_player.IsActive = true;
 		_playerTop.IsActive = false;
+		_ballMachine.IsActive = false;
+		_ballMachine.StopSession();
 		_bot.ApplyCountryProfile(_opponentCountry);
 		_bot.IsActive = true;
 		_ball.ShowTopHighBallHalo = false;
@@ -273,6 +293,8 @@ public partial class Main : Node2D
 		_player.IsActive = true;
 		_playerTop.SetStyle(_opponentCountry.CharacterStyle);
 		_playerTop.IsActive = true;
+		_ballMachine.IsActive = false;
+		_ballMachine.StopSession();
 		_bot.IsActive = false;
 		_ball.ShowTopHighBallHalo = true;
 		_effects.IsTwoPlayersMode = true;
@@ -302,6 +324,52 @@ public partial class Main : Node2D
 
 		PrepareNextPoint(true);
 		_effects.SpawnCallout($"{_playerCountry.ShortCode} VS {_opponentCountry.ShortCode}", new Vector2(0f, 0f), new Color("FDE047"), 24);
+	}
+
+	private void StartBallMachineMode()
+	{
+		_matchMode = MatchMode.BallMachine;
+		_state = GameState.Playing;
+		_activeLevel = 0;
+		_waitingForBotServe = false;
+		_waitingPlayerServeIntro = false;
+		_waitingNextPoint = false;
+		_waitingMatchOverScreen = false;
+
+		CourtConfig.SetSymmetricVerticalCenter(false);
+		CourtTurfPalette turf = GameThemes.GetRandomTurf();
+		string playerId = _progress.HasChosenCountry ? _progress.PlayerCountryId : "esp";
+		_playerCountry = GameThemes.GetCountryById(playerId);
+		_opponentCountry = _playerCountry;
+
+		_court.SetMatchVisuals(turf, _playerCountry, _playerCountry);
+		_court.SetHighlightedServiceBox(false, CourtSide.Top, 0f);
+		_player.SetStyle(_playerCountry.CharacterStyle);
+		_player.SetPositionMeters(new Vector2(0f, 7.6f));
+		_player.IsActive = true;
+		_playerTop.IsActive = false;
+		_bot.IsActive = false;
+		_ballMachine.IsActive = true;
+		_ball.ShowTopHighBallHalo = false;
+		_effects.IsTwoPlayersMode = false;
+
+		SetMatchNodesVisible(true);
+
+		_touchInput.ControlledSide = CourtSide.Bottom;
+		_touchInput.SplitScreenMode = false;
+		_touchInput.IsServeMode = false;
+		_touchInput.EnableKeyboardFallback = false;
+		_touchInput.IgnoredTopButtonRect = new Rect2(0f, 0f, 88f, 78f);
+		_touchInput.ResetFullTouchState();
+		_touchInput.InputEnabled = true;
+
+		_touchInputTop.ResetFullTouchState();
+		_touchInputTop.InputEnabled = false;
+
+		_ui.SetScreen(UiScreen.InMatch);
+		_ballMachine.StartSession();
+		RefreshHud();
+		_effects.SpawnCallout("¡A LAS DIANAS!", new Vector2(0f, -1.5f), new Color("FDE047"), 26);
 	}
 
 	private void PrepareNextPoint(bool isMatchStart)
@@ -374,6 +442,22 @@ public partial class Main : Node2D
 
 	private void RefreshHud()
 	{
+		if (_matchMode == MatchMode.BallMachine)
+		{
+			_ui.SetBallMachineHudState(
+				_playerCountry,
+				_ballMachine.Score,
+				_ballMachine.BestScore,
+				_ballMachine.Lives,
+				BallMachineController.MaxLives,
+				_ballMachine.Multiplier,
+				_ballMachine.BallsReturned,
+				_ballMachine.MaxComboStreak,
+				_ballMachine.IsNewRecord
+			);
+			return;
+		}
+
 		_ui.SetMatchHudState(
 			_playerCountry,
 			_opponentCountry,
@@ -432,6 +516,11 @@ public partial class Main : Node2D
 		bool isSmash = info.ShotType == ShotType.Smash;
 		Color ringColor = isSmash ? new Color("FBBF24") : new Color("F4F8FC");
 		_effects.SpawnBounceRing(info.PositionMeters, ringColor, isSmash ? 38f : 26f);
+
+		if (_matchMode == MatchMode.BallMachine && _state == GameState.Playing)
+		{
+			_ballMachine.NotifyGroundBounce(info);
+		}
 	}
 
 	private void OnBallWallHit(WallHitInfo hit)
@@ -528,6 +617,17 @@ public partial class Main : Node2D
 
 		if (_state != GameState.Playing)
 		{
+			return;
+		}
+
+		if (_matchMode == MatchMode.BallMachine)
+		{
+			if (outcome.Reason == RallyEndReason.PorTres || outcome.Reason == RallyEndReason.PorCuatro)
+			{
+				_effects.SpawnSparks(outcome.PositionMeters, _ball.HeightZ, new Color("FACC15"), 18);
+				AddTrauma(0.65f);
+			}
+			_ballMachine.NotifyRallyEnded(outcome);
 			return;
 		}
 
@@ -643,5 +743,28 @@ public partial class Main : Node2D
 		_touchInputTop.IsServeMode = false;
 		_waitingMatchOverScreen = true;
 		_matchOverDelayTimer = 1.05f;
+	}
+
+	private void OnBallMachineLaunched(Vector2 originMeters, ShotType shot)
+	{
+		Color sparkColor = shot == ShotType.Lob ? new Color("67E8F9") : new Color("FBBF24");
+		_effects.SpawnSparks(originMeters, 1.05f, sparkColor, 10);
+		AddTrauma(0.14f);
+	}
+
+	private void OnBallMachineTargetScored(string text, Vector2 meters, Color color, int fontSize)
+	{
+		_effects.SpawnCallout(text, meters, color, fontSize);
+		_effects.SpawnSparks(meters, 0.25f, color, 12);
+	}
+
+	private void HandleBallMachineSessionOver()
+	{
+		_state = GameState.MatchEnded;
+		_touchInput.InputEnabled = false;
+		_touchInput.IsServeMode = false;
+		_waitingMatchOverScreen = true;
+		_matchOverDelayTimer = 0.95f;
+		RefreshHud();
 	}
 }
