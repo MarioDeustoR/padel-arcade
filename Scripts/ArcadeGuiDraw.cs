@@ -48,6 +48,27 @@ public static class ArcadeGuiDraw
 		}
 	}
 
+	public static void DrawMenuBackgroundTopSlice(CanvasItem canvas, float clipHeight, bool darkenedForOverlay)
+	{
+		Texture2D? bgTex = AssetLoader.LoadTexture("res://Assets/UI/menu_bg.jpg");
+		Color tint = darkenedForOverlay ? new Color(0.58f, 0.56f, 0.62f, 1f) : Colors.White;
+		if (bgTex != null)
+		{
+			Vector2 sz = bgTex.GetSize();
+			float ratio = (clipHeight + 40f) / (CourtConfig.ViewportHeight + 80f);
+			canvas.DrawTextureRectRegion(
+				bgTex,
+				new Rect2(-40f, -40f, CourtConfig.ViewportWidth + 80f, clipHeight + 40f),
+				new Rect2(0f, 0f, sz.X, sz.Y * ratio),
+				tint
+			);
+		}
+		else
+		{
+			canvas.DrawRect(new Rect2(-40f, -40f, CourtConfig.ViewportWidth + 80f, clipHeight + 40f), new Color("7C2D12"));
+		}
+	}
+
 	public static void DrawCasualPill(CanvasItem canvas, Rect2 rect, Color bgColor, Color borderColor, float cornerRadius = 12f, float borderWidth = 2f)
 	{
 		int r = Mathf.RoundToInt(cornerRadius);

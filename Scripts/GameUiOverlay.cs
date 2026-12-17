@@ -34,6 +34,7 @@ public partial class GameUiOverlay : Control
 	}
 
 	private const float ToastDuration = 2.0f;
+	private const float ShopGridClipTop = 334f;
 
 	private readonly Rect2 _menuCoinPillRect = new Rect2(506f, 22f, 192f, 48f);
 	private readonly Rect2 _worldMapCoinPillRect = new Rect2(354f, 20f, 140f, 48f);
@@ -115,6 +116,10 @@ public partial class GameUiOverlay : Control
 	private float _animTime;
 	private string _toastText = string.Empty;
 	private float _toastTimer;
+	private float _shopScrollY;
+	private float _shopScrollVelocity;
+	private bool _shopDragActive;
+	private float _shopDragDistance;
 
 	public UiScreen CurrentScreen => _screen;
 
@@ -167,6 +172,12 @@ public partial class GameUiOverlay : Control
 		_pressedTargetId = -1;
 		_pressedBackTouchIndex = -1;
 		_mapDragActive = false;
+		_shopDragActive = false;
+		_shopScrollVelocity = 0f;
+		if (screen == UiScreen.Shop)
+		{
+			_shopScrollY = 0f;
+		}
 		MouseFilter = screen == UiScreen.InMatch ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
 
 		if (screen == UiScreen.WorldMap)
@@ -243,6 +254,17 @@ public partial class GameUiOverlay : Control
 			_worldMap.Update(dt);
 		}
 
+		if (_screen == UiScreen.Shop && !_shopDragActive && Mathf.Abs(_shopScrollVelocity) > 2f)
+		{
+			float maxScroll = GetMaxShopScroll();
+			_shopScrollY = Mathf.Clamp(_shopScrollY + _shopScrollVelocity * dt, 0f, maxScroll);
+			_shopScrollVelocity *= Mathf.Exp(-7.5f * dt);
+			if (_shopScrollY <= 0f || _shopScrollY >= maxScroll)
+			{
+				_shopScrollVelocity = 0f;
+			}
+		}
+
 		if (_screen != UiScreen.InMatch || _toastTimer > 0f)
 		{
 			QueueRedraw();
@@ -288,10 +310,41 @@ public partial class GameUiOverlay : Control
 			}
 		}
 
+		if (@event is InputEventMouseButton mb && mb.Pressed && _screen == UiScreen.Shop)
+		{
+			if (mb.ButtonIndex == MouseButton.WheelUp)
+			{
+				_shopScrollY = Mathf.Clamp(_shopScrollY - 90f, 0f, GetMaxShopScroll());
+				_shopScrollVelocity = 0f;
+				QueueRedraw();
+				return;
+			}
+			if (mb.ButtonIndex == MouseButton.WheelDown)
+			{
+				_shopScrollY = Mathf.Clamp(_shopScrollY + 90f, 0f, GetMaxShopScroll());
+				_shopScrollVelocity = 0f;
+				QueueRedraw();
+				return;
+			}
+		}
+
 		if (@event is InputEventScreenDrag drag && drag.Index == 0 && _screen == UiScreen.WorldMap && _mapDragActive)
 		{
 			_mapDragDistance += drag.Relative.Length();
 			_worldMap.DragBy(drag.Relative, 0.016f);
+			QueueRedraw();
+			return;
+		}
+
+		if (@event is InputEventScreenDrag shopDrag && shopDrag.Index == 0 && _screen == UiScreen.Shop && _shopDragActive)
+		{
+			_shopDragDistance += shopDrag.Relative.Length();
+			_shopScrollY = Mathf.Clamp(_shopScrollY - shopDrag.Relative.Y, 0f, GetMaxShopScroll());
+			_shopScrollVelocity = Mathf.Clamp(-shopDrag.Relative.Y * 52f, -2600f, 2600f);
+			if (_shopDragDistance >= 14f)
+			{
+				_pressedTargetId = -1;
+			}
 			QueueRedraw();
 			return;
 		}
@@ -364,6 +417,31 @@ public partial class GameUiOverlay : Control
 
 				QueueRedraw();
 				return;
+			}
+		}
+
+		if (_screen == UiScreen.Shop)
+		{
+			if (touch.Pressed && pos.Y >= ShopGridClipTop)
+			{
+				_shopDragActive = true;
+				_shopDragDistance = 0f;
+				_shopScrollVelocity = 0f;
+				_pressedTargetId = HitTestTarget(pos);
+				QueueRedraw();
+				return;
+			}
+
+			if (!touch.Pressed && _shopDragActive)
+			{
+				_shopDragActive = false;
+				if (_shopDragDistance >= 14f)
+				{
+					_pressedTargetId = -1;
+					QueueRedraw();
+					return;
+				}
+				_shopScrollVelocity = 0f;
 			}
 		}
 
@@ -449,12 +527,15 @@ public partial class GameUiOverlay : Control
 				if (_shopTabRect1.HasPoint(pos)) return 31;
 				if (_shopTabRect2.HasPoint(pos)) return 32;
 				if (_shopTabRect3.HasPoint(pos)) return 33;
-				int itemCount = GetShopItemCount(_shopTab);
-				for (int i = 0; i < itemCount; i++)
+				if (pos.Y >= ShopGridClipTop)
 				{
-					if (GetShopCellRect(i).HasPoint(pos))
+					int itemCount = GetShopItemCount(_shopTab);
+					for (int i = 0; i < itemCount; i++)
 					{
-						return 300 + i;
+						if (GetShopCellRect(i).HasPoint(pos))
+						{
+							return 300 + i;
+						}
 					}
 				}
 				return -1;
@@ -562,18 +643,30 @@ public partial class GameUiOverlay : Control
 				break;
 			case 30:
 				_shopTab = ShopTab.Paddles;
+				_shopScrollY = 0f;
+				_shopScrollVelocity = 0f;
+				_shopDragActive = false;
 				QueueRedraw();
 				break;
 			case 31:
 				_shopTab = ShopTab.PlayerSkins;
+				_shopScrollY = 0f;
+				_shopScrollVelocity = 0f;
+				_shopDragActive = false;
 				QueueRedraw();
 				break;
 			case 32:
 				_shopTab = ShopTab.Balls;
+				_shopScrollY = 0f;
+				_shopScrollVelocity = 0f;
+				_shopDragActive = false;
 				QueueRedraw();
 				break;
 			case 33:
 				_shopTab = ShopTab.Decors;
+				_shopScrollY = 0f;
+				_shopScrollVelocity = 0f;
+				_shopDragActive = false;
 				QueueRedraw();
 				break;
 			case 6:
@@ -716,7 +809,7 @@ public partial class GameUiOverlay : Control
 			}
 			else
 			{
-				ShowToast($"Te faltan {item.Price - _progress.Coins} monedas");
+				ShowToast($"Te faltan {CosmeticsCatalog.FormatPrice(item.Price - _progress.Coins)} monedas");
 			}
 		}
 		else if (_shopTab == ShopTab.PlayerSkins)
@@ -734,7 +827,7 @@ public partial class GameUiOverlay : Control
 			}
 			else
 			{
-				ShowToast($"Te faltan {item.Price - _progress.Coins} monedas");
+				ShowToast($"Te faltan {CosmeticsCatalog.FormatPrice(item.Price - _progress.Coins)} monedas");
 			}
 		}
 		else if (_shopTab == ShopTab.Balls)
@@ -752,7 +845,7 @@ public partial class GameUiOverlay : Control
 			}
 			else
 			{
-				ShowToast($"Te faltan {item.Price - _progress.Coins} monedas");
+				ShowToast($"Te faltan {CosmeticsCatalog.FormatPrice(item.Price - _progress.Coins)} monedas");
 			}
 		}
 		else
@@ -770,7 +863,7 @@ public partial class GameUiOverlay : Control
 			}
 			else
 			{
-				ShowToast($"Te faltan {item.Price - _progress.Coins} monedas");
+				ShowToast($"Te faltan {CosmeticsCatalog.FormatPrice(item.Price - _progress.Coins)} monedas");
 			}
 		}
 
@@ -819,13 +912,20 @@ public partial class GameUiOverlay : Control
 		return new Rect2(x, y, 184f, 104f);
 	}
 
-	private static Rect2 GetShopCellRect(int index)
+	private float GetMaxShopScroll()
+	{
+		int rows = (GetShopItemCount(_shopTab) + 1) / 2;
+		float contentBottom = 344f + rows * 224f + Mathf.Max(0, rows - 1) * 14f + 34f;
+		return Mathf.Max(0f, contentBottom - CourtConfig.ViewportHeight);
+	}
+
+	private Rect2 GetShopCellRect(int index)
 	{
 		int col = index % 2;
 		int row = index / 2;
 		float x = 44f + col * (308f + 16f);
-		float y = 342f + row * (214f + 14f);
-		return new Rect2(x, y, 308f, 214f);
+		float y = 344f + row * (224f + 14f) - _shopScrollY;
+		return new Rect2(x, y, 308f, 224f);
 	}
 
 	public override void _Draw()
@@ -895,16 +995,169 @@ public partial class GameUiOverlay : Control
 	{
 		Font font = ThemeDB.FallbackFont;
 		ArcadeGuiDraw.DrawMenuBackground(this, _animTime, true);
+
+		CountryTheme previewCountry = GameThemes.GetCountryById(_progress.HasChosenCountry ? _progress.PlayerCountryId : "esp");
+		CosmeticsCatalog.ResolveDecorTextureAndAccent(previewCountry, _progress.EquippedDecorId, out string previewDecorTex, out Color previewDecorAccent);
+
+		int count = GetShopItemCount(_shopTab);
+		for (int i = 0; i < count; i++)
+		{
+			Rect2 cell = GetShopCellRect(i);
+			bool isPressed = _pressedTargetId == 300 + i;
+			float yOff = isPressed ? 3f : 0f;
+			Rect2 drawCell = new Rect2(cell.Position + new Vector2(0f, yOff), cell.Size);
+
+			if (drawCell.End.Y < ShopGridClipTop || drawCell.Position.Y > CourtConfig.ViewportHeight)
+			{
+				continue;
+			}
+
+			string itemName;
+			string itemSub;
+			int price;
+			string priceLabel;
+			CosmeticRarity rarity;
+			bool owned;
+			bool equipped;
+
+			if (_shopTab == ShopTab.Paddles)
+			{
+				PaddleSkinDef item = CosmeticsCatalog.AllPaddles[i];
+				itemName = item.Name;
+				itemSub = item.Subtitle;
+				price = item.Price;
+				priceLabel = item.PriceLabel;
+				rarity = item.Rarity;
+				owned = _progress.OwnedPaddles.Contains(item.Id);
+				equipped = _progress.EquippedPaddleId == item.Id;
+			}
+			else if (_shopTab == ShopTab.PlayerSkins)
+			{
+				PlayerSkinDef item = CosmeticsCatalog.AllPlayerSkins[i];
+				itemName = item.Name;
+				itemSub = item.Subtitle;
+				price = item.Price;
+				priceLabel = item.PriceLabel;
+				rarity = item.Rarity;
+				owned = _progress.OwnedSkins.Contains(item.Id);
+				equipped = _progress.EquippedSkinId == item.Id;
+			}
+			else if (_shopTab == ShopTab.Balls)
+			{
+				BallSkinDef item = CosmeticsCatalog.AllBalls[i];
+				itemName = item.Name;
+				itemSub = item.Subtitle;
+				price = item.Price;
+				priceLabel = item.PriceLabel;
+				rarity = item.Rarity;
+				owned = _progress.OwnedBalls.Contains(item.Id);
+				equipped = _progress.EquippedBallId == item.Id;
+			}
+			else
+			{
+				CourtDecorDef item = CosmeticsCatalog.AllCourtDecors[i];
+				itemName = item.Name;
+				itemSub = item.Subtitle;
+				price = item.Price;
+				priceLabel = item.PriceLabel;
+				rarity = item.Rarity;
+				owned = _progress.OwnedDecors.Contains(item.Id);
+				equipped = _progress.EquippedDecorId == item.Id;
+			}
+
+			Color rarityBorder = CosmeticsCatalog.GetRarityBorderColor(rarity);
+			Color borderCol = equipped ? new Color("4ADE80") : (owned ? new Color("60A5FA") : rarityBorder);
+			ArcadeGuiDraw.DrawCasualPill(this, drawCell, equipped ? new Color("1E354A") : new Color("18243A"), borderCol, 16f, equipped ? 3f : 2f);
+
+			Rect2 rarityBadge = new Rect2(drawCell.Position.X + drawCell.Size.X - 96f, drawCell.Position.Y + 10f, 84f, 22f);
+			ArcadeGuiDraw.DrawCasualPill(this, rarityBadge, CosmeticsCatalog.GetRarityBadgeBg(rarity), rarityBorder, 9f, 1.4f);
+			DrawString(font, new Vector2(rarityBadge.Position.X, rarityBadge.Position.Y + 15f), CosmeticsCatalog.GetRarityLabel(rarity), HorizontalAlignment.Center, rarityBadge.Size.X, 10, CosmeticsCatalog.GetRarityTextColor(rarity));
+
+			Vector2 previewCenter = new Vector2(drawCell.Position.X + drawCell.Size.X * 0.5f, drawCell.Position.Y + 72f);
+			if (_shopTab == ShopTab.Paddles)
+			{
+				PaddleSkinDef item = CosmeticsCatalog.AllPaddles[i];
+				Color frameCol = item.Id == CosmeticsCatalog.DefaultPaddleId ? previewCountry.CharacterStyle.PaddleFrameColor : item.FrameColor;
+				CharacterDrawer.DrawPaddleIcon(this, previewCenter, 1.02f, frameCol, item.Design);
+			}
+			else if (_shopTab == ShopTab.PlayerSkins)
+			{
+				PlayerSkinDef item = CosmeticsCatalog.AllPlayerSkins[i];
+				CharacterStyle previewStyle = item.UsesCountryTheme ? previewCountry.CharacterStyle : item.CustomStyle;
+				CharacterDrawer.DrawCharacter(this, previewCenter + new Vector2(0f, 6f), -1f, previewStyle, _animTime * 2.2f, 0.2f, 0f, false, 0f, false, Colors.White, 1.04f);
+			}
+			else if (_shopTab == ShopTab.Balls)
+			{
+				BallSkinDef item = CosmeticsCatalog.AllBalls[i];
+				DrawSetTransform(previewCenter + new Vector2(4f, 18f), 0f, new Vector2(1.1f, 0.65f));
+				DrawCircle(Vector2.Zero, 20f, new Color(0f, 0f, 0f, 0.30f), true, -1f, true);
+				DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+				CosmeticsCatalog.DrawBallSkin(this, previewCenter, 25f, _animTime * 1.6f, item);
+			}
+			else
+			{
+				CourtDecorDef item = CosmeticsCatalog.AllCourtDecors[i];
+				CosmeticsCatalog.ResolveDecorTextureAndAccent(previewCountry, item.Id, out string texName, out Color accentCol);
+				Rect2 leftPrev = new Rect2(previewCenter.X - 96f, previewCenter.Y - 36f, 48f, 88f);
+				Rect2 rightPrev = new Rect2(previewCenter.X + 48f, previewCenter.Y - 36f, 48f, 88f);
+				DrawDecorSideStripsPreview(leftPrev, rightPrev, texName, accentCol);
+				Rect2 centerCourt = new Rect2(previewCenter.X - 44f, previewCenter.Y - 36f, 88f, 88f);
+				ArcadeGuiDraw.DrawCasualPill(this, centerCourt, new Color("1E78BA"), new Color("7DD3FC"), 8f, 1.8f);
+				DrawLine(new Vector2(centerCourt.Position.X + 4f, previewCenter.Y + 8f), new Vector2(centerCourt.End.X - 4f, previewCenter.Y + 8f), new Color(1f, 1f, 1f, 0.5f), 1.6f);
+				DrawLine(new Vector2(previewCenter.X, centerCourt.Position.Y + 4f), new Vector2(previewCenter.X, centerCourt.End.Y - 4f), new Color(1f, 1f, 1f, 0.4f), 1.4f);
+			}
+
+			DrawString(font, new Vector2(drawCell.Position.X + 10f, drawCell.Position.Y + 140f), itemName, HorizontalAlignment.Center, drawCell.Size.X - 20f, 18, ArcadeGuiDraw.CreamText);
+			DrawString(font, new Vector2(drawCell.Position.X + 10f, drawCell.Position.Y + 161f), itemSub, HorizontalAlignment.Center, drawCell.Size.X - 20f, 12, ArcadeGuiDraw.AmberSubText);
+
+			Rect2 statusRect = new Rect2(drawCell.Position.X + 24f, drawCell.Position.Y + 176f, drawCell.Size.X - 48f, 36f);
+			if (equipped)
+			{
+				ArcadeGuiDraw.DrawCasualPill(this, statusRect, new Color("166534"), new Color("4ADE80"), 11f, 1.8f);
+				DrawString(font, new Vector2(statusRect.Position.X, statusRect.Position.Y + 24f), "EQUIPADO", HorizontalAlignment.Center, statusRect.Size.X, 14, ArcadeGuiDraw.CreamText);
+			}
+			else if (owned)
+			{
+				ArcadeGuiDraw.DrawCasualPill(this, statusRect, new Color("1D4ED8"), new Color("60A5FA"), 11f, 1.8f);
+				DrawString(font, new Vector2(statusRect.Position.X, statusRect.Position.Y + 24f), "EQUIPAR", HorizontalAlignment.Center, statusRect.Size.X, 14, ArcadeGuiDraw.CreamText);
+			}
+			else
+			{
+				bool canBuy = _progress.Coins >= price;
+				ArcadeGuiDraw.DrawCasualPill(
+					this,
+					statusRect,
+					canBuy ? ArcadeGuiDraw.GoldPrimary : new Color("0F172A"),
+					canBuy ? ArcadeGuiDraw.GoldBright : new Color("47628C"),
+					11f,
+					1.8f
+				);
+				DrawCoinIcon(new Vector2(statusRect.Position.X + 66f, statusRect.Position.Y + 18f), 9.5f);
+				DrawString(font, new Vector2(statusRect.Position.X + 24f, statusRect.Position.Y + 24f), priceLabel, HorizontalAlignment.Center, statusRect.Size.X - 24f, 15, canBuy ? ArcadeGuiDraw.BronzeShadow : new Color("94A3B8"));
+			}
+		}
+
+		float maxScroll = GetMaxShopScroll();
+		if (maxScroll > 0f)
+		{
+			Rect2 track = new Rect2(696f, 346f, 6f, 908f);
+			ArcadeGuiDraw.DrawCasualPill(this, track, new Color("0F172A", 0.55f), new Color("334155", 0.7f), 3f, 1f);
+			float visibleH = CourtConfig.ViewportHeight - ShopGridClipTop;
+			float thumbH = Mathf.Max(52f, track.Size.Y * (visibleH / (visibleH + maxScroll)));
+			float thumbY = track.Position.Y + (track.Size.Y - thumbH) * (_shopScrollY / maxScroll);
+			ArcadeGuiDraw.DrawCasualPill(this, new Rect2(696f, thumbY, 6f, thumbH), ArcadeGuiDraw.GoldPrimary, ArcadeGuiDraw.GoldBright, 3f, 1f);
+		}
+
+		ArcadeGuiDraw.DrawMenuBackgroundTopSlice(this, ShopGridClipTop, true);
+		DrawLine(new Vector2(44f, ShopGridClipTop), new Vector2(676f, ShopGridClipTop), new Color(0f, 0f, 0f, 0.32f), 2f);
+
 		DrawBackArrowButton(_backBtnRect, _pressedTargetId == 16);
 
 		DrawString(font, new Vector2(88f, 48f + 2f), "TIENDA", HorizontalAlignment.Left, 360f, 28, ArcadeGuiDraw.BronzeShadow);
 		DrawString(font, new Vector2(88f, 48f), "TIENDA", HorizontalAlignment.Left, 360f, 28, ArcadeGuiDraw.CreamText);
-		DrawString(font, new Vector2(88f, 74f), "Pala, jugador, pelota y entorno", HorizontalAlignment.Left, 380f, 14, ArcadeGuiDraw.AmberSubText);
+		DrawString(font, new Vector2(88f, 74f), "68 objetos · De común a mítico", HorizontalAlignment.Left, 380f, 14, ArcadeGuiDraw.AmberSubText);
 
 		DrawCoinBadge(new Rect2(506f, 18f, 196f, 50f), _progress.Coins, false);
-
-		CountryTheme previewCountry = GameThemes.GetCountryById(_progress.HasChosenCountry ? _progress.PlayerCountryId : "esp");
-		CosmeticsCatalog.ResolveDecorTextureAndAccent(previewCountry, _progress.EquippedDecorId, out string previewDecorTex, out Color previewDecorAccent);
 
 		Rect2 stageCard = new Rect2(44f, 94f, 632f, 164f);
 		ArcadeGuiDraw.DrawTexturedDarkPanel(this, stageCard, false);
@@ -942,124 +1195,6 @@ public partial class GameUiOverlay : Control
 		DrawShopTabButton(_shopTabRect1, "JUGADOR", _shopTab == ShopTab.PlayerSkins, _pressedTargetId == 31);
 		DrawShopTabButton(_shopTabRect2, "PELOTAS", _shopTab == ShopTab.Balls, _pressedTargetId == 32);
 		DrawShopTabButton(_shopTabRect3, "ENTORNO", _shopTab == ShopTab.Decors, _pressedTargetId == 33);
-
-		int count = GetShopItemCount(_shopTab);
-		for (int i = 0; i < count; i++)
-		{
-			Rect2 cell = GetShopCellRect(i);
-			bool isPressed = _pressedTargetId == 300 + i;
-			float yOff = isPressed ? 3f : 0f;
-			Rect2 drawCell = new Rect2(cell.Position + new Vector2(0f, yOff), cell.Size);
-
-			string itemName;
-			string itemSub;
-			int price;
-			bool owned;
-			bool equipped;
-
-			if (_shopTab == ShopTab.Paddles)
-			{
-				PaddleSkinDef item = CosmeticsCatalog.AllPaddles[i];
-				itemName = item.Name;
-				itemSub = item.Subtitle;
-				price = item.Price;
-				owned = _progress.OwnedPaddles.Contains(item.Id);
-				equipped = _progress.EquippedPaddleId == item.Id;
-			}
-			else if (_shopTab == ShopTab.PlayerSkins)
-			{
-				PlayerSkinDef item = CosmeticsCatalog.AllPlayerSkins[i];
-				itemName = item.Name;
-				itemSub = item.Subtitle;
-				price = item.Price;
-				owned = _progress.OwnedSkins.Contains(item.Id);
-				equipped = _progress.EquippedSkinId == item.Id;
-			}
-			else if (_shopTab == ShopTab.Balls)
-			{
-				BallSkinDef item = CosmeticsCatalog.AllBalls[i];
-				itemName = item.Name;
-				itemSub = item.Subtitle;
-				price = item.Price;
-				owned = _progress.OwnedBalls.Contains(item.Id);
-				equipped = _progress.EquippedBallId == item.Id;
-			}
-			else
-			{
-				CourtDecorDef item = CosmeticsCatalog.AllCourtDecors[i];
-				itemName = item.Name;
-				itemSub = item.Subtitle;
-				price = item.Price;
-				owned = _progress.OwnedDecors.Contains(item.Id);
-				equipped = _progress.EquippedDecorId == item.Id;
-			}
-
-			Color borderCol = equipped ? new Color("4ADE80") : (owned ? new Color("60A5FA") : new Color("47628C"));
-			ArcadeGuiDraw.DrawCasualPill(this, drawCell, equipped ? new Color("1E354A") : new Color("18243A"), borderCol, 16f, equipped ? 3f : 2f);
-
-			Vector2 previewCenter = new Vector2(drawCell.Position.X + drawCell.Size.X * 0.5f, drawCell.Position.Y + 64f);
-			if (_shopTab == ShopTab.Paddles)
-			{
-				PaddleSkinDef item = CosmeticsCatalog.AllPaddles[i];
-				Color frameCol = item.Id == CosmeticsCatalog.DefaultPaddleId ? previewCountry.CharacterStyle.PaddleFrameColor : item.FrameColor;
-				CharacterDrawer.DrawPaddleIcon(this, previewCenter, 1.05f, frameCol, item.Design);
-			}
-			else if (_shopTab == ShopTab.PlayerSkins)
-			{
-				PlayerSkinDef item = CosmeticsCatalog.AllPlayerSkins[i];
-				CharacterStyle previewStyle = item.UsesCountryTheme ? previewCountry.CharacterStyle : item.CustomStyle;
-				CharacterDrawer.DrawCharacter(this, previewCenter + new Vector2(0f, 6f), -1f, previewStyle, _animTime * 2.2f, 0.2f, 0f, false, 0f, false, Colors.White, 1.08f);
-			}
-			else if (_shopTab == ShopTab.Balls)
-			{
-				BallSkinDef item = CosmeticsCatalog.AllBalls[i];
-				DrawSetTransform(previewCenter + new Vector2(4f, 18f), 0f, new Vector2(1.1f, 0.65f));
-				DrawCircle(Vector2.Zero, 20f, new Color(0f, 0f, 0f, 0.30f), true, -1f, true);
-				DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
-				CosmeticsCatalog.DrawBallSkin(this, previewCenter, 26f, _animTime * 1.6f, item);
-			}
-			else
-			{
-				CourtDecorDef item = CosmeticsCatalog.AllCourtDecors[i];
-				CosmeticsCatalog.ResolveDecorTextureAndAccent(previewCountry, item.Id, out string texName, out Color accentCol);
-				Rect2 leftPrev = new Rect2(previewCenter.X - 96f, previewCenter.Y - 40f, 48f, 92f);
-				Rect2 rightPrev = new Rect2(previewCenter.X + 48f, previewCenter.Y - 40f, 48f, 92f);
-				DrawDecorSideStripsPreview(leftPrev, rightPrev, texName, accentCol);
-				Rect2 centerCourt = new Rect2(previewCenter.X - 44f, previewCenter.Y - 40f, 88f, 92f);
-				ArcadeGuiDraw.DrawCasualPill(this, centerCourt, new Color("1E78BA"), new Color("7DD3FC"), 8f, 1.8f);
-				DrawLine(new Vector2(centerCourt.Position.X + 4f, previewCenter.Y + 6f), new Vector2(centerCourt.End.X - 4f, previewCenter.Y + 6f), new Color(1f, 1f, 1f, 0.5f), 1.6f);
-				DrawLine(new Vector2(previewCenter.X, centerCourt.Position.Y + 4f), new Vector2(previewCenter.X, centerCourt.End.Y - 4f), new Color(1f, 1f, 1f, 0.4f), 1.4f);
-			}
-
-			DrawString(font, new Vector2(drawCell.Position.X + 10f, drawCell.Position.Y + 132f), itemName, HorizontalAlignment.Center, drawCell.Size.X - 20f, 19, ArcadeGuiDraw.CreamText);
-			DrawString(font, new Vector2(drawCell.Position.X + 10f, drawCell.Position.Y + 154f), itemSub, HorizontalAlignment.Center, drawCell.Size.X - 20f, 12, ArcadeGuiDraw.AmberSubText);
-
-			Rect2 statusRect = new Rect2(drawCell.Position.X + 26f, drawCell.Position.Y + 168f, drawCell.Size.X - 52f, 34f);
-			if (equipped)
-			{
-				ArcadeGuiDraw.DrawCasualPill(this, statusRect, new Color("166534"), new Color("4ADE80"), 11f, 1.8f);
-				DrawString(font, new Vector2(statusRect.Position.X, statusRect.Position.Y + 23f), "EQUIPADO", HorizontalAlignment.Center, statusRect.Size.X, 14, ArcadeGuiDraw.CreamText);
-			}
-			else if (owned)
-			{
-				ArcadeGuiDraw.DrawCasualPill(this, statusRect, new Color("1D4ED8"), new Color("60A5FA"), 11f, 1.8f);
-				DrawString(font, new Vector2(statusRect.Position.X, statusRect.Position.Y + 23f), "EQUIPAR", HorizontalAlignment.Center, statusRect.Size.X, 14, ArcadeGuiDraw.CreamText);
-			}
-			else
-			{
-				bool canBuy = _progress.Coins >= price;
-				ArcadeGuiDraw.DrawCasualPill(
-					this,
-					statusRect,
-					canBuy ? ArcadeGuiDraw.GoldPrimary : new Color("0F172A"),
-					canBuy ? ArcadeGuiDraw.GoldBright : new Color("47628C"),
-					11f,
-					1.8f
-				);
-				DrawCoinIcon(new Vector2(statusRect.Position.X + 76f, statusRect.Position.Y + 17f), 9.5f);
-				DrawString(font, new Vector2(statusRect.Position.X + 22f, statusRect.Position.Y + 23f), $"{price}", HorizontalAlignment.Center, statusRect.Size.X - 22f, 15, canBuy ? ArcadeGuiDraw.BronzeShadow : new Color("94A3B8"));
-			}
-		}
 	}
 
 	private void DrawShopTabButton(Rect2 rect, string label, bool active, bool pressed)
@@ -1108,7 +1243,7 @@ public partial class GameUiOverlay : Control
 		Rect2 drawRect = new Rect2(rect.Position + new Vector2(0f, off), rect.Size);
 		ArcadeGuiDraw.DrawCasualPill(this, drawRect, new Color("19253A", 0.94f), ArcadeGuiDraw.GoldPrimary, 14f, 2f);
 		DrawCoinIcon(new Vector2(drawRect.Position.X + 24f, drawRect.Position.Y + drawRect.Size.Y * 0.5f), 11.5f);
-		DrawString(font, new Vector2(drawRect.Position.X + 44f, drawRect.Position.Y + drawRect.Size.Y * 0.5f + 7f), $"{coins}", HorizontalAlignment.Left, drawRect.Size.X - 54f, 19, ArcadeGuiDraw.GoldBright);
+		DrawString(font, new Vector2(drawRect.Position.X + 44f, drawRect.Position.Y + drawRect.Size.Y * 0.5f + 7f), CosmeticsCatalog.FormatPrice(coins), HorizontalAlignment.Left, drawRect.Size.X - 54f, 19, ArcadeGuiDraw.GoldBright);
 	}
 
 	private void DrawCoinIcon(Vector2 center, float radius)

@@ -8,7 +8,11 @@ public enum JerseyPattern
 	VerticalStripes,
 	HorizontalBand,
 	DiagonalSash,
-	SplitHalf
+	SplitHalf,
+	TuxedoV,
+	ChestStar,
+	DoubleChevron,
+	ArmorPlates
 }
 
 public enum HeadAccessory
@@ -30,7 +34,16 @@ public enum HeadAccessory
 	NinjaHood,
 	SpaceHelmet,
 	RoyalCrown,
-	FlameBand
+	FlameBand,
+	ChefToque,
+	TopHat,
+	CatEars,
+	PirateTricorne,
+	CyberVisor,
+	SamuraiKabuto,
+	KnightHelm,
+	DemonHorns,
+	HaloCrown
 }
 
 public enum PaddleDesign
@@ -40,7 +53,19 @@ public enum PaddleDesign
 	VolcanoFlame,
 	CyberNeon,
 	ViperEmerald,
-	RoyalCrown
+	RoyalCrown,
+	TwinStripe,
+	TargetRing,
+	HorizonSplit,
+	RetroWave,
+	TacticalCross,
+	FrostCrystal,
+	ThunderBolt,
+	SakuraBlossom,
+	SolarEye,
+	DiamondPrism,
+	GalaxyVortex,
+	MidasEmblem
 }
 
 public readonly struct CharacterStyle
@@ -281,6 +306,18 @@ public static class CharacterDrawer
 			PaddleDesign.CyberNeon => new Color("090D16"),
 			PaddleDesign.ViperEmerald => new Color("064E3B"),
 			PaddleDesign.RoyalCrown => new Color("1E1B4B"),
+			PaddleDesign.TwinStripe => new Color("0F172A"),
+			PaddleDesign.TargetRing => new Color("1E3A8A"),
+			PaddleDesign.HorizonSplit => new Color("431407"),
+			PaddleDesign.RetroWave => new Color("3B0764"),
+			PaddleDesign.TacticalCross => new Color("1A2E05"),
+			PaddleDesign.FrostCrystal => new Color("0C4A6E"),
+			PaddleDesign.ThunderBolt => new Color("1E293B"),
+			PaddleDesign.SakuraBlossom => new Color("500724"),
+			PaddleDesign.SolarEye => new Color("451A03"),
+			PaddleDesign.DiamondPrism => new Color("083344"),
+			PaddleDesign.GalaxyVortex => new Color("090D16"),
+			PaddleDesign.MidasEmblem => new Color("713F12"),
 			_ => CarbonFaceColor
 		};
 
@@ -312,6 +349,69 @@ public static class CharacterDrawer
 				canvas.DrawCircle(Vector2.Zero, 5.0f * pScale, GoldColor, false, 1.5f * pScale, true);
 				canvas.DrawCircle(Vector2.Zero, 2.6f * pScale, new Color("38BDF8"), true, -1f, true);
 				break;
+			case PaddleDesign.TwinStripe:
+				canvas.DrawLine(new Vector2(-5.4f, -1.9f) * pScale, new Vector2(5.4f, -1.9f) * pScale, frameColor, 1.7f * pScale, true);
+				canvas.DrawLine(new Vector2(-5.4f, 1.9f) * pScale, new Vector2(5.4f, 1.9f) * pScale, new Color("F8FAFC"), 1.7f * pScale, true);
+				break;
+			case PaddleDesign.TargetRing:
+				canvas.DrawCircle(Vector2.Zero, 4.6f * pScale, new Color("F8FAFC"), false, 1.4f * pScale, true);
+				canvas.DrawCircle(Vector2.Zero, 2.2f * pScale, new Color("60A5FA"), true, -1f, true);
+				break;
+			case PaddleDesign.HorizonSplit:
+				canvas.DrawArc(Vector2.Zero, 4.8f * pScale, Mathf.Pi, Mathf.Tau, 10, new Color("FACC15"), 2.6f * pScale, true);
+				canvas.DrawLine(new Vector2(-5.4f, 1.4f) * pScale, new Vector2(5.4f, 1.4f) * pScale, new Color("FB7185"), 1.8f * pScale, true);
+				break;
+			case PaddleDesign.RetroWave:
+				canvas.DrawLine(new Vector2(-4.8f, -2.8f) * pScale, new Vector2(4.8f, -2.8f) * pScale, new Color("22D3EE"), 1.7f * pScale, true);
+				canvas.DrawLine(new Vector2(-5.4f, 0f) * pScale, new Vector2(5.4f, 0f) * pScale, new Color("EC4899"), 1.9f * pScale, true);
+				canvas.DrawLine(new Vector2(-4.8f, 2.8f) * pScale, new Vector2(4.8f, 2.8f) * pScale, new Color("FDE047"), 1.7f * pScale, true);
+				break;
+			case PaddleDesign.TacticalCross:
+				canvas.DrawLine(new Vector2(-5.2f, 0f) * pScale, new Vector2(5.2f, 0f) * pScale, new Color("A3E635"), 1.7f * pScale, true);
+				canvas.DrawLine(new Vector2(0f, -5.2f) * pScale, new Vector2(0f, 5.2f) * pScale, new Color("A3E635"), 1.7f * pScale, true);
+				canvas.DrawCircle(Vector2.Zero, 2.6f * pScale, new Color("4D7C0F"), false, 1.3f * pScale, true);
+				break;
+			case PaddleDesign.FrostCrystal:
+				canvas.DrawLine(new Vector2(-5.2f, 0f) * pScale, new Vector2(5.2f, 0f) * pScale, new Color("E0F2FE"), 1.6f * pScale, true);
+				canvas.DrawLine(new Vector2(-2.6f, -4.5f) * pScale, new Vector2(2.6f, 4.5f) * pScale, new Color("BAE6FD"), 1.6f * pScale, true);
+				canvas.DrawLine(new Vector2(-2.6f, 4.5f) * pScale, new Vector2(2.6f, -4.5f) * pScale, new Color("BAE6FD"), 1.6f * pScale, true);
+				canvas.DrawCircle(Vector2.Zero, 2.0f * pScale, new Color("FFFFFF"), true, -1f, true);
+				break;
+			case PaddleDesign.ThunderBolt:
+				canvas.DrawLine(new Vector2(2.2f, -5.2f) * pScale, new Vector2(-1.8f, 0.2f) * pScale, BrightGold, 2.1f * pScale, true);
+				canvas.DrawLine(new Vector2(-1.8f, 0.2f) * pScale, new Vector2(1.8f, 0.2f) * pScale, BrightGold, 2.1f * pScale, true);
+				canvas.DrawLine(new Vector2(1.8f, 0.2f) * pScale, new Vector2(-2.2f, 5.2f) * pScale, BrightGold, 2.1f * pScale, true);
+				break;
+			case PaddleDesign.SakuraBlossom:
+				canvas.DrawCircle(new Vector2(0f, -3.2f) * pScale, 2.1f * pScale, new Color("F9A8D4"), true, -1f, true);
+				canvas.DrawCircle(new Vector2(0f, 3.2f) * pScale, 2.1f * pScale, new Color("F9A8D4"), true, -1f, true);
+				canvas.DrawCircle(new Vector2(-3.2f, 0f) * pScale, 2.1f * pScale, new Color("F9A8D4"), true, -1f, true);
+				canvas.DrawCircle(new Vector2(3.2f, 0f) * pScale, 2.1f * pScale, new Color("F9A8D4"), true, -1f, true);
+				canvas.DrawCircle(Vector2.Zero, 1.8f * pScale, BrightGold, true, -1f, true);
+				break;
+			case PaddleDesign.SolarEye:
+				canvas.DrawCircle(Vector2.Zero, 4.9f * pScale, GoldColor, false, 1.6f * pScale, true);
+				canvas.DrawCircle(Vector2.Zero, 2.8f * pScale, new Color("F97316"), true, -1f, true);
+				canvas.DrawCircle(Vector2.Zero, 1.3f * pScale, new Color("FEF08A"), true, -1f, true);
+				break;
+			case PaddleDesign.DiamondPrism:
+				QuadScratch[0] = new Vector2(0f, -5.6f) * pScale;
+				QuadScratch[1] = new Vector2(5.2f, 0f) * pScale;
+				QuadScratch[2] = new Vector2(0f, 5.6f) * pScale;
+				QuadScratch[3] = new Vector2(-5.2f, 0f) * pScale;
+				canvas.DrawColoredPolygon(QuadScratch, new Color("38BDF8"));
+				canvas.DrawCircle(Vector2.Zero, 2.3f * pScale, new Color("F8FAFC"), true, -1f, true);
+				break;
+			case PaddleDesign.GalaxyVortex:
+				canvas.DrawArc(Vector2.Zero, 5.0f * pScale, 0f, 2.4f, 10, new Color("A855F7"), 1.8f * pScale, true);
+				canvas.DrawArc(Vector2.Zero, 5.0f * pScale, Mathf.Pi, Mathf.Pi + 2.4f, 10, new Color("22D3EE"), 1.8f * pScale, true);
+				canvas.DrawCircle(Vector2.Zero, 2.4f * pScale, new Color("F8FAFC"), true, -1f, true);
+				break;
+			case PaddleDesign.MidasEmblem:
+				canvas.DrawCircle(Vector2.Zero, 5.4f * pScale, BrightGold, true, -1f, true);
+				canvas.DrawCircle(Vector2.Zero, 3.3f * pScale, new Color("B91C1C"), true, -1f, true);
+				canvas.DrawCircle(Vector2.Zero, 1.5f * pScale, new Color("FEF08A"), true, -1f, true);
+				break;
 		}
 
 		float hr = 1.05f * pScale;
@@ -340,6 +440,30 @@ public static class CharacterDrawer
 				break;
 			case JerseyPattern.SplitHalf:
 				canvas.DrawLine(toWorld(new Vector2(3.6f, -4.6f)), toWorld(new Vector2(3.6f, 4.6f)), style.JerseySecondary, 6.2f * s, true);
+				break;
+			case JerseyPattern.TuxedoV:
+				TriScratch[0] = toWorld(new Vector2(-4.2f, -5.0f));
+				TriScratch[1] = toWorld(new Vector2(4.2f, -5.0f));
+				TriScratch[2] = toWorld(new Vector2(0f, 3.2f));
+				canvas.DrawColoredPolygon(TriScratch, style.JerseySecondary);
+				canvas.DrawCircle(toWorld(new Vector2(0f, -3.4f)), 1.9f * s, style.JerseyTrim, true, -1f, true);
+				break;
+			case JerseyPattern.ChestStar:
+				canvas.DrawLine(toWorld(new Vector2(-6.6f, 0f)), toWorld(new Vector2(6.6f, 0f)), style.JerseyTrim, 2.2f * s, true);
+				canvas.DrawCircle(toWorld(Vector2.Zero), 3.4f * s, style.JerseySecondary, true, -1f, true);
+				canvas.DrawCircle(toWorld(Vector2.Zero), 1.7f * s, style.JerseyTrim, true, -1f, true);
+				break;
+			case JerseyPattern.DoubleChevron:
+				canvas.DrawLine(toWorld(new Vector2(-6.2f, -2.8f)), toWorld(new Vector2(0f, 1.8f)), style.JerseySecondary, 2.4f * s, true);
+				canvas.DrawLine(toWorld(new Vector2(0f, 1.8f)), toWorld(new Vector2(6.2f, -2.8f)), style.JerseySecondary, 2.4f * s, true);
+				canvas.DrawLine(toWorld(new Vector2(-6.2f, 0f)), toWorld(new Vector2(0f, 4.6f)), style.JerseyTrim, 2.0f * s, true);
+				canvas.DrawLine(toWorld(new Vector2(0f, 4.6f)), toWorld(new Vector2(6.2f, 0f)), style.JerseyTrim, 2.0f * s, true);
+				break;
+			case JerseyPattern.ArmorPlates:
+				canvas.DrawCircle(toWorld(new Vector2(-6.8f, -1.2f)), 3.2f * s, style.JerseySecondary, true, -1f, true);
+				canvas.DrawCircle(toWorld(new Vector2(6.8f, -1.2f)), 3.2f * s, style.JerseySecondary, true, -1f, true);
+				canvas.DrawLine(toWorld(new Vector2(-4.4f, 0f)), toWorld(new Vector2(4.4f, 0f)), style.JerseyTrim, 2.2f * s, true);
+				canvas.DrawLine(toWorld(new Vector2(0f, -3.6f)), toWorld(new Vector2(0f, 3.6f)), style.JerseyTrim, 2.2f * s, true);
 				break;
 		}
 	}
@@ -434,6 +558,67 @@ public static class CharacterDrawer
 			return;
 		}
 
+		if (style.Accessory == HeadAccessory.ChefToque)
+		{
+			DrawBandLine(canvas, toWorld, new Color("F8FAFC"), s);
+			canvas.DrawCircle(headPos, 11.4f * s, OutlineColor, true, -1f, true);
+			canvas.DrawCircle(toWorld(new Vector2(-4.0f, -2.5f)), 5.8f * s, new Color("F8FAFC"), true, -1f, true);
+			canvas.DrawCircle(toWorld(new Vector2(4.0f, -2.5f)), 5.8f * s, new Color("F8FAFC"), true, -1f, true);
+			canvas.DrawCircle(toWorld(new Vector2(0f, 2.0f)), 6.4f * s, new Color("FFFFFF"), true, -1f, true);
+			canvas.DrawCircle(toWorld(new Vector2(0f, -6.8f)), 2.4f * s, style.SkinColor, true, -1f, true);
+			return;
+		}
+
+		if (style.Accessory == HeadAccessory.TopHat)
+		{
+			canvas.DrawCircle(headPos, 12.6f * s, OutlineColor, true, -1f, true);
+			canvas.DrawCircle(headPos, 11.2f * s, new Color("111827"), true, -1f, true);
+			canvas.DrawCircle(headPos, 8.4f * s, style.HeadgearColor, true, -1f, true);
+			canvas.DrawCircle(headPos, 6.9f * s, new Color("1F2937"), true, -1f, true);
+			return;
+		}
+
+		if (style.Accessory == HeadAccessory.PirateTricorne)
+		{
+			DrawBandLine(canvas, toWorld, new Color("DC2626"), s);
+			TriScratch[0] = toWorld(new Vector2(0f, -11.5f));
+			TriScratch[1] = toWorld(new Vector2(-12.2f, 6.4f));
+			TriScratch[2] = toWorld(new Vector2(12.2f, 6.4f));
+			canvas.DrawColoredPolygon(TriScratch, new Color("1E1B18"));
+			canvas.DrawCircle(headPos, 7.2f * s, new Color("292524"), true, -1f, true);
+			canvas.DrawCircle(toWorld(new Vector2(0f, -5.0f)), 2.2f * s, GoldColor, true, -1f, true);
+			return;
+		}
+
+		if (style.Accessory == HeadAccessory.CyberVisor)
+		{
+			canvas.DrawCircle(headPos, 10.2f * s, OutlineColor, true, -1f, true);
+			canvas.DrawCircle(headPos, 8.7f * s, new Color("1E293B"), true, -1f, true);
+			canvas.DrawLine(toWorld(new Vector2(-5.4f, -5.8f)), toWorld(new Vector2(5.4f, -5.8f)), style.HeadgearColor, 3.4f * s, true);
+			canvas.DrawCircle(toWorld(new Vector2(0f, 1.5f)), 2.4f * s, new Color("334155"), true, -1f, true);
+			return;
+		}
+
+		if (style.Accessory == HeadAccessory.SamuraiKabuto)
+		{
+			canvas.DrawCircle(headPos, 11.4f * s, OutlineColor, true, -1f, true);
+			canvas.DrawCircle(headPos, 9.8f * s, new Color("7F1D1D"), true, -1f, true);
+			canvas.DrawCircle(headPos, 7.4f * s, new Color("1E1B18"), true, -1f, true);
+			canvas.DrawLine(toWorld(new Vector2(-6.5f, -8.5f)), toWorld(new Vector2(0f, -4.8f)), BrightGold, 2.8f * s, true);
+			canvas.DrawLine(toWorld(new Vector2(0f, -4.8f)), toWorld(new Vector2(6.5f, -8.5f)), BrightGold, 2.8f * s, true);
+			return;
+		}
+
+		if (style.Accessory == HeadAccessory.KnightHelm)
+		{
+			canvas.DrawCircle(headPos, 10.6f * s, OutlineColor, true, -1f, true);
+			canvas.DrawCircle(headPos, 9.0f * s, new Color("CBD5E1"), true, -1f, true);
+			canvas.DrawLine(toWorld(new Vector2(-4.8f, -5.8f)), toWorld(new Vector2(4.8f, -5.8f)), OutlineColor, 2.6f * s, true);
+			canvas.DrawLine(toWorld(new Vector2(0f, -5.8f)), toWorld(new Vector2(0f, -2.0f)), OutlineColor, 2.2f * s, true);
+			canvas.DrawCircle(toWorld(new Vector2(0f, 3.2f)), 3.2f * s, style.HeadgearColor, true, -1f, true);
+			return;
+		}
+
 		canvas.DrawCircle(headPos, 9.5f * s, OutlineColor, true, -1f, true);
 		canvas.DrawCircle(headPos, 8.1f * s, style.HairColor, true, -1f, true);
 		canvas.DrawCircle(toWorld(new Vector2(0f, -6.6f)), 3.2f * s, style.SkinColor, true, -1f, true);
@@ -478,6 +663,35 @@ public static class CharacterDrawer
 				TriScratch[2] = toWorld(new Vector2(5.0f, -2.4f));
 				canvas.DrawColoredPolygon(TriScratch, BrightGold);
 				canvas.DrawCircle(toWorld(new Vector2(0f, -4.6f)), 1.7f * s, new Color("EF4444"), true, -1f, true);
+				break;
+			case HeadAccessory.CatEars:
+				DrawBandLine(canvas, toWorld, OutlineColor, s);
+				TriScratch[0] = toWorld(new Vector2(-8.4f, 0.5f));
+				TriScratch[1] = toWorld(new Vector2(-6.2f, -6.5f));
+				TriScratch[2] = toWorld(new Vector2(-3.2f, -1.5f));
+				canvas.DrawColoredPolygon(TriScratch, style.HeadgearColor);
+				TriScratch[0] = toWorld(new Vector2(8.4f, 0.5f));
+				TriScratch[1] = toWorld(new Vector2(6.2f, -6.5f));
+				TriScratch[2] = toWorld(new Vector2(3.2f, -1.5f));
+				canvas.DrawColoredPolygon(TriScratch, style.HeadgearColor);
+				canvas.DrawCircle(toWorld(new Vector2(-6.0f, -2.4f)), 1.4f * s, new Color("F472B6"), true, -1f, true);
+				canvas.DrawCircle(toWorld(new Vector2(6.0f, -2.4f)), 1.4f * s, new Color("F472B6"), true, -1f, true);
+				break;
+			case HeadAccessory.DemonHorns:
+				DrawBandLine(canvas, toWorld, new Color("DC2626"), s);
+				canvas.DrawLine(toWorld(new Vector2(-6.8f, -2.2f)), toWorld(new Vector2(-11.2f, -7.4f)), OutlineColor, 4.0f * s, true);
+				canvas.DrawLine(toWorld(new Vector2(6.8f, -2.2f)), toWorld(new Vector2(11.2f, -7.4f)), OutlineColor, 4.0f * s, true);
+				canvas.DrawLine(toWorld(new Vector2(-6.8f, -2.2f)), toWorld(new Vector2(-11.0f, -7.2f)), new Color("EF4444"), 2.4f * s, true);
+				canvas.DrawLine(toWorld(new Vector2(6.8f, -2.2f)), toWorld(new Vector2(11.0f, -7.2f)), new Color("EF4444"), 2.4f * s, true);
+				break;
+			case HeadAccessory.HaloCrown:
+				DrawBandLine(canvas, toWorld, GoldColor, s);
+				TriScratch[0] = toWorld(new Vector2(-5.0f, -2.4f));
+				TriScratch[1] = toWorld(new Vector2(0f, -7.8f));
+				TriScratch[2] = toWorld(new Vector2(5.0f, -2.4f));
+				canvas.DrawColoredPolygon(TriScratch, BrightGold);
+				canvas.DrawCircle(toWorld(new Vector2(0f, -4.6f)), 1.7f * s, new Color("38BDF8"), true, -1f, true);
+				canvas.DrawCircle(toWorld(new Vector2(0f, 1.0f)), 11.2f * s, BrightGold, false, 2.0f * s, true);
 				break;
 		}
 	}
