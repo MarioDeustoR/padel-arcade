@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0ldauf4sng3v"
-path="res://.godot/imported/decor_latin.png-63e62a8b1723e3d7769fdf25ca684a08.ctex"
+uid="uid://dewxdch02k7d3"
+path="res://.godot/imported/decor_ita.png-3efbba0bfc291d6658fd5c4e02f54a56.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Decor/decor_latin.png"
-dest_files=["res://.godot/imported/decor_latin.png-63e62a8b1723e3d7769fdf25ca684a08.ctex"]
+source_file="res://Assets/Decor/decor_ita.png"
+dest_files=["res://.godot/imported/decor_ita.png-3efbba0bfc291d6658fd5c4e02f54a56.ctex"]
 
 [params]
 

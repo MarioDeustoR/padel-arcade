@@ -16,20 +16,19 @@ public partial class PadelBall : Node2D
 		public float HeightZ;
 	}
 
-	private static readonly Color BallFillColor = new Color("FEF08A");
-	private static readonly Color BallOutlineColor = new Color("CA8A04");
 	private static readonly Color SmashTrailColor = new Color("FBBF24");
 	private static readonly Color LobTrailColor = new Color("67E8F9");
-	private static readonly Color NormalTrailColor = new Color("D9F99D");
 	private static readonly Color HighBallHaloColor = new Color("FACC15", 0.72f);
 
 	private readonly List<TrailPoint> _trail = new List<TrailPoint>(MaxTrailCount);
+	private BallSkinDef _ballSkin = CosmeticsCatalog.AllBalls[0];
 	private bool _isSimulating;
 	private float _haloPulse;
 	private float _serveBouncePhase;
 	private float _expectedServeBoxSignX = -1f;
 	private bool _serveClippedNetCord;
 	private float _trailTimer;
+	private float _spinAngle;
 
 	public Vector2 PositionMeters { get; private set; }
 	public float HeightZ { get; private set; }
@@ -50,6 +49,12 @@ public partial class PadelBall : Node2D
 	public event Action<WallHitInfo>? WallHit;
 	public event Action<BounceInfo>? GroundBounced;
 	public event Action<RallyOutcome>? RallyEnded;
+
+	public void SetBallSkin(BallSkinDef skin)
+	{
+		_ballSkin = skin;
+		QueueRedraw();
+	}
 
 	public void ResetForServe(Vector2 positionMeters, float heightZ)
 	{
@@ -165,6 +170,8 @@ public partial class PadelBall : Node2D
 		{
 			StepPhysics(subDt);
 		}
+
+		_spinAngle += (VelocityXY.Length() + Mathf.Abs(VelocityZ) * 0.4f) * dt * 1.15f;
 
 		_trailTimer += dt;
 		if (_trailTimer >= 1f / 60f)
@@ -481,11 +488,11 @@ public partial class PadelBall : Node2D
 	{
 		Vector2 groundScreen = CourtConfig.MetersToScreen(PositionMeters);
 		float clampedZ = Mathf.Max(HeightZ, 0f);
-		float ballRadius = 6.5f * (1f + clampedZ * 0.22f);
+		float ballRadius = 7.4f * (1f + clampedZ * 0.22f);
 
 		Vector2 shadowOffset = new Vector2(clampedZ * 5.5f, clampedZ * 5.5f);
 		Vector2 shadowPos = groundScreen + shadowOffset;
-		float shadowRadius = Mathf.Max(3.6f, 6.5f * (1f - clampedZ * 0.08f));
+		float shadowRadius = Mathf.Max(4.0f, 7.2f * (1f - clampedZ * 0.08f));
 		float shadowAlpha = Mathf.Clamp(0.38f - clampedZ * 0.055f, 0.12f, 0.38f);
 
 		DrawSetTransform(shadowPos, 0f, new Vector2(1.0f, 0.62f));
@@ -496,14 +503,14 @@ public partial class PadelBall : Node2D
 		{
 			ShotType.Smash => SmashTrailColor,
 			ShotType.Lob => LobTrailColor,
-			_ => NormalTrailColor
+			_ => _ballSkin.TrailColor
 		};
 
 		for (int i = 0; i < _trail.Count; i++)
 		{
 			float ratio = (i + 1) / (float)_trail.Count;
 			TrailPoint pt = _trail[i];
-			float trailRadius = 4.2f * ratio * (1f + Mathf.Max(pt.HeightZ, 0f) * 0.12f);
+			float trailRadius = 4.6f * ratio * (1f + Mathf.Max(pt.HeightZ, 0f) * 0.12f);
 			DrawCircle(pt.ScreenPos, trailRadius, new Color(trailBase.R, trailBase.G, trailBase.B, ratio * 0.42f));
 		}
 
@@ -518,7 +525,6 @@ public partial class PadelBall : Node2D
 			DrawCircle(ballPos, pulseRadius, HighBallHaloColor, false, 2.2f, true);
 		}
 
-		DrawCircle(ballPos, ballRadius + 1.4f, BallOutlineColor, true, -1f, true);
-		DrawCircle(ballPos, ballRadius, BallFillColor, true, -1f, true);
+		CosmeticsCatalog.DrawBallSkin(this, ballPos, ballRadius, _spinAngle, _ballSkin);
 	}
 }

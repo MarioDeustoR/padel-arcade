@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://svabr2kmfvys"
-path="res://.godot/imported/decor_nordic.png-5771c1df33b02c3b22e34113315d2cac.ctex"
+uid="uid://bnhaj0vk0ppp2"
+path="res://.godot/imported/decor_gold_vip.png-39a84be3218c6ba340e371ecb76bcf4a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Decor/decor_nordic.png"
-dest_files=["res://.godot/imported/decor_nordic.png-5771c1df33b02c3b22e34113315d2cac.ctex"]
+source_file="res://Assets/Decor/decor_gold_vip.png"
+dest_files=["res://.godot/imported/decor_gold_vip.png-39a84be3218c6ba340e371ecb76bcf4a.ctex"]
 
 [params]
 

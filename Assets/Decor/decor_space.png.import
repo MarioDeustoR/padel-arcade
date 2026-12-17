@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://smh7i56p3ikk"
-path="res://.godot/imported/decor_coastal.png-aae4853a97abcb477f2236c4b37df70d.ctex"
+uid="uid://d3gm815gv7yl4"
+path="res://.godot/imported/decor_space.png-92d8b1dcec9b95dd61b6f0fdd023ea24.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Decor/decor_coastal.png"
-dest_files=["res://.godot/imported/decor_coastal.png-aae4853a97abcb477f2236c4b37df70d.ctex"]
+source_file="res://Assets/Decor/decor_space.png"
+dest_files=["res://.godot/imported/decor_space.png-92d8b1dcec9b95dd61b6f0fdd023ea24.ctex"]
 
 [params]
 

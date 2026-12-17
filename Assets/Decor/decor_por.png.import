@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfn6xex7gdhr5"
-path="res://.godot/imported/decor_mediterranean.png-16834a7df2fcac84902ef3131b6dd91f.ctex"
+uid="uid://b5vy7f6h6m1aj"
+path="res://.godot/imported/decor_por.png-f224effac17b4461dac1e2f1a662a001.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Decor/decor_mediterranean.png"
-dest_files=["res://.godot/imported/decor_mediterranean.png-16834a7df2fcac84902ef3131b6dd91f.ctex"]
+source_file="res://Assets/Decor/decor_por.png"
+dest_files=["res://.godot/imported/decor_por.png-f224effac17b4461dac1e2f1a662a001.ctex"]
 
 [params]
 

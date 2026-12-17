@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjlda4d1v3d64"
-path="res://.godot/imported/decor_royal.png-e8ec20831014a6ee4f2b0dab91828e04.ctex"
+uid="uid://bslhhl47hjitw"
+path="res://.godot/imported/decor_uae.png-ba3926e999a06276f60cbfb24f1642f5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Decor/decor_royal.png"
-dest_files=["res://.godot/imported/decor_royal.png-e8ec20831014a6ee4f2b0dab91828e04.ctex"]
+source_file="res://Assets/Decor/decor_uae.png"
+dest_files=["res://.godot/imported/decor_uae.png-ba3926e999a06276f60cbfb24f1642f5.ctex"]
 
 [params]
 

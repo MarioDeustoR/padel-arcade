@@ -70,6 +70,11 @@ public partial class BallMachineController : Node2D
 		_ball = ball;
 	}
 
+	public void SetSavedRecords(int bestScore)
+	{
+		BestScore = Mathf.Max(0, bestScore);
+	}
+
 	public void StartSession()
 	{
 		Score = 0;

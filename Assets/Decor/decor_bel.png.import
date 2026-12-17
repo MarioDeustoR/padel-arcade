@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wbu2amf2q8bi"
-path="res://.godot/imported/decor_desert.png-9743722865338fc7e6379cbd613b6d4d.ctex"
+uid="uid://bly0r6roybth2"
+path="res://.godot/imported/decor_bel.png-c4d81c8b571bec8b21d4ab0ceffb911e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Decor/decor_desert.png"
-dest_files=["res://.godot/imported/decor_desert.png-9743722865338fc7e6379cbd613b6d4d.ctex"]
+source_file="res://Assets/Decor/decor_bel.png"
+dest_files=["res://.godot/imported/decor_bel.png-c4d81c8b571bec8b21d4ab0ceffb911e.ctex"]
 
 [params]
 

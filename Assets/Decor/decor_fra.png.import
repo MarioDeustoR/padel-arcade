@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dohnx0t46n8av"
-path="res://.godot/imported/decor_stadium.png-9d9fdc0a232b313e672a2210be49ae02.ctex"
+uid="uid://c6rxefjkrcl4v"
+path="res://.godot/imported/decor_fra.png-ba31722f7c9f0dc9cc07de500e66a8f3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Decor/decor_stadium.png"
-dest_files=["res://.godot/imported/decor_stadium.png-9d9fdc0a232b313e672a2210be49ae02.ctex"]
+source_file="res://Assets/Decor/decor_fra.png"
+dest_files=["res://.godot/imported/decor_fra.png-ba31722f7c9f0dc9cc07de500e66a8f3.ctex"]
 
 [params]
 

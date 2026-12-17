@@ -70,7 +70,10 @@ public partial class Main : Node2D
 		_touchInputTop = GetNode<TouchInputController>("TouchInputTop");
 		_ui = GetNode<GameUiOverlay>("UiLayer/UiOverlay");
 
+		SaveManager.LoadInto(_progress);
 		_ui.Setup(_progress, _scorer);
+		_ballMachine.SetSavedRecords(_progress.BallMachineBestScore);
+		_ball.SetBallSkin(CosmeticsCatalog.GetBall(_progress.EquippedBallId));
 
 		_player.Setup(_ball, _touchInput, CourtSide.Bottom);
 		_playerTop.Setup(_ball, _touchInputTop, CourtSide.Top);
@@ -94,6 +97,7 @@ public partial class Main : Node2D
 		_ui.OpenWorldMapRequested += OpenWorldMap;
 		_ui.OpenTwoPlayersSetupRequested += OpenTwoPlayersSetup;
 		_ui.PlayerCountryChanged += OnPlayerCountryChanged;
+		_ui.CosmeticsChanged += ApplyEquippedCosmeticsAndSave;
 		_ui.ReturnToMenuRequested += ReturnToMainMenu;
 
 		ReturnToMainMenu();
@@ -222,6 +226,13 @@ public partial class Main : Node2D
 	private void OnPlayerCountryChanged(string countryId)
 	{
 		_progress.SetPlayerCountry(countryId);
+		SaveManager.Save(_progress);
+	}
+
+	private void ApplyEquippedCosmeticsAndSave()
+	{
+		_ball.SetBallSkin(CosmeticsCatalog.GetBall(_progress.EquippedBallId));
+		SaveManager.Save(_progress);
 	}
 
 	private void StartCampaignLevel(int level)
@@ -239,9 +250,11 @@ public partial class Main : Node2D
 		string playerId = _progress.HasChosenCountry ? _progress.PlayerCountryId : "esp";
 		_playerCountry = GameThemes.GetCountryById(playerId);
 		_opponentCountry = GameThemes.GetCountryByLevel(_activeLevel);
+		CosmeticsCatalog.ResolveDecorTextureAndAccent(_playerCountry, _progress.EquippedDecorId, out string decorTex, out Color decorAccent);
 
-		_court.SetMatchVisuals(turf, _opponentCountry, _playerCountry);
-		_player.SetStyle(_playerCountry.CharacterStyle);
+		_court.SetMatchVisuals(turf, _opponentCountry, _playerCountry, decorTex, decorAccent);
+		_player.SetStyle(CosmeticsCatalog.ResolvePlayerStyle(_playerCountry, _progress.EquippedSkinId, _progress.EquippedPaddleId));
+		_ball.SetBallSkin(CosmeticsCatalog.GetBall(_progress.EquippedBallId));
 		_player.IsActive = true;
 		_playerTop.IsActive = false;
 		_ballMachine.IsActive = false;
@@ -287,12 +300,19 @@ public partial class Main : Node2D
 
 		_playerCountry = GameThemes.GetCountryById(p1CountryId);
 		_opponentCountry = GameThemes.GetCountryById(p2CountryId);
+		_progress.SetTwoPlayersPrefs(
+			GetCountryIndex(p1CountryId),
+			GetCountryIndex(p2CountryId),
+			turfSelectionIndex
+		);
+		SaveManager.Save(_progress);
 
 		_court.SetMatchVisuals(turf, _opponentCountry, _playerCountry);
-		_player.SetStyle(_playerCountry.CharacterStyle);
+		_player.SetStyle(CosmeticsCatalog.ResolvePlayerStyle(_playerCountry, CosmeticsCatalog.DefaultSkinId, _progress.EquippedPaddleId));
 		_player.IsActive = true;
 		_playerTop.SetStyle(_opponentCountry.CharacterStyle);
 		_playerTop.IsActive = true;
+		_ball.SetBallSkin(CosmeticsCatalog.GetBall(_progress.EquippedBallId));
 		_ballMachine.IsActive = false;
 		_ballMachine.StopSession();
 		_bot.IsActive = false;
@@ -341,10 +361,12 @@ public partial class Main : Node2D
 		string playerId = _progress.HasChosenCountry ? _progress.PlayerCountryId : "esp";
 		_playerCountry = GameThemes.GetCountryById(playerId);
 		_opponentCountry = _playerCountry;
+		CosmeticsCatalog.ResolveDecorTextureAndAccent(_playerCountry, _progress.EquippedDecorId, out string decorTex, out Color decorAccent);
 
-		_court.SetMatchVisuals(turf, _playerCountry, _playerCountry);
+		_court.SetMatchVisuals(turf, _playerCountry, _playerCountry, decorTex, decorAccent, decorTex, decorAccent);
 		_court.SetHighlightedServiceBox(false, CourtSide.Top, 0f);
-		_player.SetStyle(_playerCountry.CharacterStyle);
+		_player.SetStyle(CosmeticsCatalog.ResolvePlayerStyle(_playerCountry, _progress.EquippedSkinId, _progress.EquippedPaddleId));
+		_ball.SetBallSkin(CosmeticsCatalog.GetBall(_progress.EquippedBallId));
 		_player.SetPositionMeters(new Vector2(0f, 7.6f));
 		_player.IsActive = true;
 		_playerTop.IsActive = false;
@@ -750,10 +772,29 @@ public partial class Main : Node2D
 
 	private void HandleMatchFinished()
 	{
-		if (_matchMode == MatchMode.Campaign && _scorer.WinnerSide == CourtSide.Bottom)
+		int coinsEarned;
+		if (_matchMode == MatchMode.Campaign)
 		{
-			_progress.RecordVictory(_activeLevel);
+			bool won = _scorer.WinnerSide == CourtSide.Bottom;
+			if (won)
+			{
+				bool firstClear = !_progress.IsCompleted(_activeLevel);
+				_progress.RecordVictory(_activeLevel);
+				coinsEarned = 40 + _activeLevel * 5 + (firstClear ? 50 : 0);
+			}
+			else
+			{
+				coinsEarned = 10 + _scorer.PlayerGamesWon * 10;
+			}
 		}
+		else
+		{
+			coinsEarned = 30;
+		}
+
+		_progress.AddCoins(coinsEarned);
+		_ui.SetLastCoinsEarned(coinsEarned);
+		SaveManager.Save(_progress);
 
 		_state = GameState.MatchEnded;
 		_touchInput.InputEnabled = false;
@@ -779,11 +820,29 @@ public partial class Main : Node2D
 
 	private void HandleBallMachineSessionOver()
 	{
+		int coinsEarned = Mathf.Max(5, _ballMachine.Score / 45) + (_ballMachine.IsNewRecord && _ballMachine.Score > 0 ? 25 : 0);
+		_progress.AddCoins(coinsEarned);
+		_progress.UpdateBallMachineRecords(_ballMachine.Score, _ballMachine.MaxComboStreak);
+		_ui.SetLastCoinsEarned(coinsEarned);
+		SaveManager.Save(_progress);
+
 		_state = GameState.MatchEnded;
 		_touchInput.InputEnabled = false;
 		_touchInput.IsServeMode = false;
 		_waitingMatchOverScreen = true;
 		_matchOverDelayTimer = 0.95f;
 		RefreshHud();
+	}
+
+	private static int GetCountryIndex(string countryId)
+	{
+		for (int i = 0; i < GameThemes.AllCountries.Count; i++)
+		{
+			if (GameThemes.AllCountries[i].Id == countryId)
+			{
+				return i;
+			}
+		}
+		return 0;
 	}
 }

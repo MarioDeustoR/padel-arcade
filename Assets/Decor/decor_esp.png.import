@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dkdh30d3ls3en"
-path="res://.godot/imported/decor_sakura.png-857b89ed02f9b66bf2f106578fe4f1a8.ctex"
+uid="uid://c6aqqjdn4ly8r"
+path="res://.godot/imported/decor_esp.png-833d919de12873ae0fc23dce61494371.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Decor/decor_sakura.png"
-dest_files=["res://.godot/imported/decor_sakura.png-857b89ed02f9b66bf2f106578fe4f1a8.ctex"]
+source_file="res://Assets/Decor/decor_esp.png"
+dest_files=["res://.godot/imported/decor_esp.png-833d919de12873ae0fc23dce61494371.ctex"]
 
 [params]
 

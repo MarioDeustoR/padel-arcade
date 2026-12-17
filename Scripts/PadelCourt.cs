@@ -34,6 +34,10 @@ public partial class PadelCourt : Node2D
 	private CourtTurfPalette _turf = GameThemes.AllTurfs[0];
 	private CountryTheme _topCountry = GameThemes.AllCountries[0];
 	private CountryTheme _bottomCountry = GameThemes.AllCountries[19];
+	private string? _topDecorTextureOverride;
+	private Color? _topAccentOverride;
+	private string? _bottomDecorTextureOverride;
+	private Color? _bottomAccentOverride;
 	private bool _highlightServeBox;
 	private CourtSide _serveBoxTargetSide = CourtSide.Top;
 	private float _serveBoxSignX = -1f;
@@ -43,11 +47,22 @@ public partial class PadelCourt : Node2D
 		QueueRedraw();
 	}
 
-	public void SetMatchVisuals(CourtTurfPalette turf, CountryTheme topCountry, CountryTheme bottomCountry)
+	public void SetMatchVisuals(
+		CourtTurfPalette turf,
+		CountryTheme topCountry,
+		CountryTheme bottomCountry,
+		string? bottomDecorTextureOverride = null,
+		Color? bottomAccentOverride = null,
+		string? topDecorTextureOverride = null,
+		Color? topAccentOverride = null)
 	{
 		_turf = turf;
 		_topCountry = topCountry;
 		_bottomCountry = bottomCountry;
+		_bottomDecorTextureOverride = bottomDecorTextureOverride;
+		_bottomAccentOverride = bottomAccentOverride;
+		_topDecorTextureOverride = topDecorTextureOverride;
+		_topAccentOverride = topAccentOverride;
 		QueueRedraw();
 	}
 
@@ -129,8 +144,8 @@ public partial class PadelCourt : Node2D
 	{
 		DrawRect(new Rect2(-1200f, -1200f, 3200f, 3200f), BackdropColor);
 
-		DrawCountryHalfExterior(_topCountry, true);
-		DrawCountryHalfExterior(_bottomCountry, false);
+		DrawCountryHalfExterior(_topCountry, true, _topDecorTextureOverride, _topAccentOverride);
+		DrawCountryHalfExterior(_bottomCountry, false, _bottomDecorTextureOverride, _bottomAccentOverride);
 
 		Vector2 topLeft = CourtConfig.MetersToScreen(new Vector2(-CourtConfig.HalfWidth, -CourtConfig.HalfLength));
 		Vector2 bottomRight = CourtConfig.MetersToScreen(new Vector2(CourtConfig.HalfWidth, CourtConfig.HalfLength));
@@ -167,25 +182,27 @@ public partial class PadelCourt : Node2D
 		DrawRect(boxRect, new Color("FDE047", 0.55f), false, 2.5f);
 	}
 
-	private void DrawCountryHalfExterior(CountryTheme country, bool isTopHalf)
+	private void DrawCountryHalfExterior(CountryTheme country, bool isTopHalf, string? decorTexOverride, Color? accentOverride)
 	{
 		float halfSign = isTopHalf ? -1f : 1f;
+		Color accent = accentOverride ?? country.ExteriorAccent;
+		string texName = string.IsNullOrEmpty(decorTexOverride) ? country.DecorTextureName : decorTexOverride;
 
 		Vector2 padCornerA = CourtConfig.MetersToScreen(new Vector2(-7.5f, 0f));
 		Vector2 padCornerB = CourtConfig.MetersToScreen(new Vector2(7.5f, halfSign * 11.4f));
 		Vector2 padMin = new Vector2(Mathf.Min(padCornerA.X, padCornerB.X), Mathf.Min(padCornerA.Y, padCornerB.Y));
 		Vector2 padMax = new Vector2(Mathf.Max(padCornerA.X, padCornerB.X), Mathf.Max(padCornerA.Y, padCornerB.Y));
-		Color ambientTint = new Color(country.ExteriorAccent.R, country.ExteriorAccent.G, country.ExteriorAccent.B, 0.08f);
+		Color ambientTint = new Color(accent.R, accent.G, accent.B, 0.08f);
 		DrawRect(new Rect2(padMin, padMax - padMin), ambientTint);
 
 		float yMin = isTopHalf ? -10.15f : 0.12f;
 		float yMax = isTopHalf ? -0.12f : 10.15f;
-		Texture2D? decorTex = AssetLoader.LoadTexture($"res://Assets/Decor/{country.DecorTextureName}");
+		Texture2D? decorTex = AssetLoader.LoadTexture($"res://Assets/Decor/{texName}");
 
 		if (decorTex != null)
 		{
-			DrawSideDecorStrip(decorTex, -7.50f, -5.18f, yMin, yMax, false, country.ExteriorAccent);
-			DrawSideDecorStrip(decorTex, 5.18f, 7.50f, yMin, yMax, true, country.ExteriorAccent);
+			DrawSideDecorStrip(decorTex, -7.50f, -5.18f, yMin, yMax, false, accent);
+			DrawSideDecorStrip(decorTex, 5.18f, 7.50f, yMin, yMax, true, accent);
 		}
 		else
 		{
